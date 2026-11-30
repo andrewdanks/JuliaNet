@@ -45,6 +45,25 @@ println("Test accuracy: ", accuracy(preds, testY))
 
 See [examples/mlp_mnist.jl](examples/mlp_mnist.jl) and [examples/cnn_mnist.jl](examples/cnn_mnist.jl) for full examples.
 
+## Interactive Playground (Optional)
+
+JuliaNet includes a self-contained, zero-dependency web playground in [playground/](playground/) backed directly by `JuliaNet.jl` (using only Julia's `Sockets` stdlib):
+
+![JuliaNet.jl Interactive Playground](playground/screenshot.jpg)
+
+- **2D Classification**: Spiral, Circle, XOR, Moons, Checkerboard, Pinwheel, 3 Rings, and Gaussian clusters with interactive point drawing, live decision boundaries, and network weight visualization.
+- **Digits & Shapes (`CNN` / `MLP`)**: Train a real `Conv` → `MaxPool` → `Flatten` → `Dense` network (or MLP) on procedural 12×12 digits (`0–9`) and shapes, inspect learned `3×3` conv filters, and test live predictions on an interactive draw pad.
+- **1D Regression**: Fit nonlinear functions (`sin`, damped wave, step, polynomial, sawtooth) with `mse_loss` and live `R²` tracking.
+- **Experiment Tracking & Code Export**: Save runs to overlay curves and compare configs side-by-side, and copy the auto-generated `JuliaNet.jl` code for any architecture.
+
+Launch locally from the repository root:
+
+```bash
+julia --project=. playground/server.jl
+```
+
+Then open [http://127.0.0.1:8787](http://127.0.0.1:8787) in your browser (pass an optional port argument to override `8787`).
+
 ## Requirements
 
 - Julia 1.10 or above

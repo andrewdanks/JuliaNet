@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JuliaNet.jl — Interactive Neural Network Playground</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-2: #1f2430;
+      --border: #2b3142;
+      --border-hover: #3d465e;
+      --text: #e8ecf4;
+      --muted: #8b95ad;
+      --accent: #9558b2;
+      --accent-soft: rgba(149, 88, 178, 0.16);
+      --julia-green: #389826;
+      --julia-purple: #9558b2;
+      --julia-red: #cb3c33;
+      --c0: #3b82f6;
+      --c1: #f97316;
+      --c2: #10b981;
+      --good: #34d399;
+      --bad: #f87171;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .julia-dots {
+      display: grid;
+      grid-template-columns: repeat(2, 8px);
+      gap: 3px;
+      width: 19px;
+      height: 19px;
+      align-items: center;
+      justify-items: center;
+    }
+    .julia-dots span { width: 8px; height: 8px; border-radius: 50%; display: block; }
+    .julia-dots .d1 { background: var(--julia-green); grid-column: 1 / span 2; }
+    .julia-dots .d2 { background: var(--julia-red); }
+    .julia-dots .d3 { background: var(--julia-purple); }
+
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: inline-flex;
+      background: #11141c;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .mode-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .mode-tab:hover { color: var(--text); background: rgba(255,255,255,0.04); border-color: transparent; }
+    .mode-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .transport {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 11px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    }
+    button:hover { background: #272d3d; border-color: var(--border-hover); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: #a96cc6;
+      color: #fff;
+      min-width: 90px;
+      justify-content: center;
+    }
+    button.primary:hover { background: #a464c2; }
+    button.primary.running { background: #cb3c33; border-color: #de534a; }
+
+    button.save-btn {
+      background: rgba(56, 152, 38, 0.18);
+      border-color: rgba(56, 152, 38, 0.55);
+      color: #bbf7d0;
+    }
+    button.save-btn:hover { background: rgba(56, 152, 38, 0.30); border-color: #4ade80; }
+
+    button.sm { padding: 4px 8px; font-size: 11px; }
+
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 5px 9px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pill .label { color: var(--muted); font-family: var(--font-sans); font-size: 11px; }
+    .pill .val { font-weight: 700; color: var(--text); }
+
+    /* Main Layout */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 270px minmax(360px, 1fr) 400px;
+      gap: 16px;
+      padding: 16px 20px 16px;
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1180px) {
+      main { grid-template-columns: 260px 1fr; }
+      .col-right { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+      .col-right { grid-template-columns: 1fr; }
+    }
+
+    .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    /* Dataset Grid */
+    .dataset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .dataset-btn {
+      padding: 8px 9px;
+      justify-content: flex-start;
+      font-weight: 500;
+      font-size: 12px;
+      background: var(--surface-2);
+    }
+    .dataset-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #fff;
+    }
+
+    /* Form Controls */
+    .control-row { display: flex; flex-direction: column; gap: 5px; }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .control-label span.num { font-family: var(--font-mono); color: var(--text); font-weight: 600; }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    select:focus { outline: none; border-color: var(--accent); }
+
+    .hyper-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+    }
+
+    /* Feature chips */
+    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .chip.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+    /* Brush selector */
+    .brush-group { display: flex; gap: 6px; align-items: center; }
+    .brush-btn { flex: 1; justify-content: center; padding: 6px 8px; font-size: 11px; }
+    .brush-btn .swatch { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    .brush-btn.active { border-color: #fff; background: #282f42; }
+
+    /* Network Topology SVG */
+    .network-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .layer-badges {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--surface-2);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .layer-ctrl {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 64px;
+    }
+    .layer-ctrl .l-name { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .layer-ctrl .l-btns { display: flex; align-items: center; gap: 4px; }
+    .layer-ctrl .l-count { font-family: var(--font-mono); font-weight: 700; font-size: 12px; min-width: 20px; text-align: center; }
+    .layer-ctrl.conv-badge .l-count { color: #38bdf8; }
+
+    .svg-wrap {
+      width: 100%;
+      height: 260px;
+      background: radial-gradient(circle at 50% 50%, #1a1f2d 0%, #12151e 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .svg-wrap svg { width: 100%; height: 100%; display: block; }
+
+    /* Conv Kernels Grid */
+    .kernels-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .kernel-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+    }
+    .kernel-item canvas { image-rendering: pixelated; border-radius: 3px; }
+    .kernel-item span { font-size: 10px; font-family: var(--font-mono); color: var(--muted); }
+
+    /* Decision Boundary & 1D Plot Canvas */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      cursor: crosshair;
+    }
+    #boundaryCanvas, #regressCanvas { width: 100%; height: 100%; display: block; }
+    .canvas-hud {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: rgba(15, 17, 23, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .canvas-hud.visible { opacity: 1; }
+
+    /* Vision Draw Pad + Live Predictions */
+    .draw-row {
+      display: grid;
+      grid-template-columns: 168px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    #drawCanvas {
+      width: 168px;
+      height: 168px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #0b0d12;
+      cursor: crosshair;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
+    .prob-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .prob-row {
+      display: grid;
+      grid-template-columns: 52px 1fr 38px;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+    .prob-track {
+      height: 8px;
+      background: #12151e;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .prob-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.08s;
+    }
+    .prob-row.top .prob-fill { background: var(--good); }
+    .prob-row.top { color: #fff; font-weight: 700; }
+
+    /* Validation Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .gallery-cell {
+      background: #11141c;
+      border: 2px solid var(--border);
+      border-radius: 7px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .gallery-cell.ok { border-color: rgba(52, 211, 153, 0.6); }
+    .gallery-cell.err { border-color: rgba(248, 113, 113, 0.75); }
+    .gallery-cell canvas { width: 52px; height: 52px; image-rendering: pixelated; border-radius: 3px; }
+    .gallery-cell .g-lbl { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+    .gallery-cell.ok .g-lbl b { color: var(--good); }
+    .gallery-cell.err .g-lbl b { color: var(--bad); }
+
+    .legend-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
+    .legend-items { display: flex; gap: 10px; align-items: center; }
+    .legend-dot { display: inline-flex; align-items: center; gap: 4px; }
+    .legend-dot i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .legend-dot.val i { background: transparent !important; border: 2px solid #fff; }
+
+    /* Metrics */
+    .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .metric-box .m-label { font-size: 11px; color: var(--muted); }
+    .metric-box .m-val { font-family: var(--font-mono); font-size: 16px; font-weight: 700; margin-top: 2px; }
+
+    #chartCanvas {
+      width: 100%;
+      height: 125px;
+      display: block;
+      background: #12151e;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    /* Code Export */
+    pre.code-block {
+      background: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      overflow-x: auto;
+      white-space: pre;
+      max-height: 220px;
+    }
+
+    .checkbox-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); margin-top: 4px; cursor: pointer; }
+    .checkbox-row input { accent-color: var(--accent); cursor: pointer; }
+
+    /* Saved Runs & Comparison Studio */
+    .compare-section {
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto 28px;
+      padding: 0 20px;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+
+    #compareChart {
+      width: 100%;
+      height: 220px;
+      display: block;
+      background: #12151e;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .runs-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    table.runs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.runs-table th {
+      text-align: left;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      background: var(--surface-2);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.runs-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #202534;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    table.runs-table tr:last-child td { border-bottom: none; }
+    table.runs-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .run-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      background: #0b0d12;
+      display: block;
+    }
+    .run-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .run-name-input {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 4px;
+      border-radius: 4px;
+      width: 155px;
+    }
+    .run-name-input:hover { border-color: var(--border); }
+    .run-name-input:focus { outline: none; border-color: var(--accent); background: #12151e; }
+
+    .best-val { color: var(--good); font-weight: 700; }
+    .mono { font-family: var(--font-mono); }
+
+    .empty-runs {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .hidden { display: none !important; }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #232938;
+      border: 1px solid var(--accent);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s;
+      pointer-events: none;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="julia-dots" aria-hidden="true">
+      <span class="d1"></span>
+      <span class="d2"></span>
+      <span class="d3"></span>
+    </div>
+    <h1>JuliaNet.jl Playground</h1>
+  </div>
+
+  <div class="mode-tabs" id="modeTabs">
+    <button class="mode-tab active" data-mode="classify2d">2D Classification</button>
+    <button class="mode-tab" data-mode="vision">Digits &amp; Shapes (CNN)</button>
+    <button class="mode-tab" data-mode="regress1d">1D Regression</button>
+  </div>
+
+  <div class="transport">
+    <button id="btnPlay" class="primary">▶ Train</button>
+    <button id="btnStep1" title="Train 1 epoch">+1</button>
+    <button id="btnStep10" title="Train 10 epochs">+10</button>
+    <button id="btnReset" title="Re-initialize weights with current dataset">↺ Reset</button>
+    <button id="btnSaveRun" class="save-btn" title="Save snapshot of this run for comparison">💾 Save Run</button>
+  </div>
+
+  <div class="status-pills">
+    <div class="pill"><span class="label">Epoch</span><span class="val" id="statEpoch">0</span></div>
+    <div class="pill"><span class="label">Params</span><span class="val" id="statParams">0</span></div>
+    <div class="pill"><span class="label">Type</span><span class="val" id="statPrecision">Float32</span></div>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT COLUMN: Data & Mode-Specific Controls -->
+  <section class="col col-left">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Dataset</span>
+        <button id="btnRegen" class="sm">🎲 New Seed</button>
+      </div>
+
+      <!-- 2D Datasets -->
+      <div class="dataset-grid" id="dsGrid2d">
+        <button class="dataset-btn active" data-ds="spiral">🌀 Spiral</button>
+        <button class="dataset-btn" data-ds="circle">◎ Circle</button>
+        <button class="dataset-btn" data-ds="xor">⊞ XOR</button>
+        <button class="dataset-btn" data-ds="moons">🌙 Moons</button>
+        <button class="dataset-btn" data-ds="checkerboard">♟ Checker</button>
+        <button class="dataset-btn" data-ds="pinwheel">✳ Pinwheel</button>
+        <button class="dataset-btn" data-ds="rings3">◉ 3 Rings</button>
+        <button class="dataset-btn" data-ds="gaussians3">▲ 3 Classes</button>
+        <button class="dataset-btn" data-ds="gaussians">● 2 Clusters</button>
+      </div>
+
+      <!-- Vision Datasets -->
+      <div class="dataset-grid hidden" id="dsGridVision">
+        <button class="dataset-btn active" data-ds="digits">🔢 Digits 0–9</button>
+        <button class="dataset-btn" data-ds="shapes">★ 5 Shapes</button>
+      </div>
+
+      <!-- 1D Regression Datasets -->
+      <div class="dataset-grid hidden" id="dsGrid1d">
+        <button class="dataset-btn active" data-ds="sin">〜 Sine Wave</button>
+        <button class="dataset-btn" data-ds="wave">〰 Damped</button>
+        <button class="dataset-btn" data-ds="step">⎾ Step</button>
+        <button class="dataset-btn" data-ds="poly">∫ Cubic Poly</button>
+        <button class="dataset-btn" data-ds="sawtooth">⋀ Sawtooth</button>
+      </div>
+
+      <div class="control-row">
+        <div class="control-label"><span>Noise</span><span class="num" id="valNoise">0.15</span></div>
+        <input type="range" id="inpNoise" min="0" max="0.5" step="0.02" value="0.15" />
+      </div>
+
+      <div class="control-row">
+        <div class="control-label"><span>Samples</span><span class="num" id="valSamples">240</span></div>
+        <input type="range" id="inpSamples" min="80" max="600" step="40" value="240" />
+      </div>
+    </div>
+
+    <!-- 2D Feature Engineering -->
+    <div class="card" id="cardFeatures2d">
+      <div class="card-header"><span class="card-title">Input Features</span></div>
+      <div class="chip-group" id="featureChips">
+        <button class="chip active" data-feat="x1">x₁</button>
+        <button class="chip active" data-feat="x2">x₂</button>
+        <button class="chip" data-feat="x1sq">x₁²</button>
+        <button class="chip" data-feat="x2sq">x₂²</button>
+        <button class="chip" data-feat="x1x2">x₁·x₂</button>
+        <button class="chip" data-feat="sinx1">sin(x₁)</button>
+        <button class="chip" data-feat="sinx2">sin(x₂)</button>
+      </div>
+    </div>
+
+    <!-- 2D Interactive Draw Brush -->
+    <div class="card" id="cardBrush2d">
+      <div class="card-header">
+        <span class="card-title">Interactive Draw Brush</span>
+        <button id="btnClearPts" class="sm">Clear</button>
+      </div>
+      <p style="font-size: 11px; color: var(--muted);">
+        Click anywhere on the 2D plot to add points to the dataset.
+      </p>
+      <div class="brush-group" id="brushGroup">
+        <button class="brush-btn active" data-cls="0"><span class="swatch" style="background:var(--c0)"></span>C0</button>
+        <button class="brush-btn" data-cls="1"><span class="swatch" style="background:var(--c1)"></span>C1</button>
+        <button class="brush-btn" data-cls="2"><span class="swatch" style="background:var(--c2)"></span>C2</button>
+      </div>
+    </div>
+
+    <!-- Vision Model Type (CNN vs MLP) -->
+    <div class="card hidden" id="cardVisionModel">
+      <div class="card-header"><span class="card-title">Vision Architecture</span></div>
+      <div class="control-row">
+        <label class="control-label" for="selVisionType">Model Type</label>
+        <select id="selVisionType">
+          <option value="cnn" selected>CNN (Conv 3×3 → MaxPool → Dense)</option>
+          <option value="mlp">MLP (Flattened 144 → Dense)</option>
+        </select>
+      </div>
+      <div class="control-row" id="convFilterRow">
+        <label class="control-label" for="selConvFilters">Conv Filters</label>
+        <select id="selConvFilters">
+          <option value="4">4 filters</option>
+          <option value="6" selected>6 filters</option>
+          <option value="8">8 filters</option>
+          <option value="12">12 filters</option>
+        </select>
+      </div>
+      <p style="font-size: 11px; color: var(--muted);">
+        Uses JuliaNet's real 4D <code>WHCN</code> tensors <code>(12, 12, 1, batch)</code> with <code>Conv</code>, <code>MaxPool</code>, and <code>Flatten</code>.
+      </p>
+    </div>
+  </section>
+
+  <!-- CENTER COLUMN: Architecture, Hyperparameters & Live Julia Code -->
+  <section class="col col-center">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title" id="archCardTitle">JuliaNet Architecture &amp; Live Weights</span>
+        <div class="network-controls">
+          <button id="btnAddLayer" class="sm">+ Hidden Layer</button>
+          <button id="btnRemLayer" class="sm">− Layer</button>
+        </div>
+      </div>
+
+      <div class="layer-badges" id="layerBadges"></div>
+
+      <!-- SVG for 2D / 1D MLPs -->
+      <div class="svg-wrap" id="svgWrap">
+        <svg id="netSvg" viewBox="0 0 640 260" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <!-- Learned Conv Kernels for Vision CNN -->
+      <div class="hidden" id="convKernelsWrap">
+        <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px;">
+          Learned <code>Conv((3, 3))</code> Filter Kernels (blue = positive, red = negative):
+        </div>
+        <div class="kernels-grid" id="kernelsGrid"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">Hyperparameters</span></div>
+      <div class="hyper-grid">
+        <div class="control-row">
+          <label class="control-label" for="selAct">Activation</label>
+          <select id="selAct">
+            <option value="tanh" selected>tanh</option>
+            <option value="relu">relu</option>
+            <option value="leaky_relu">leaky_relu</option>
+            <option value="lecun_tanh">lecun_tanh</option>
+            <option value="sigmoid">sigmoid</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label" for="selInit">Initializer</label>
+          <select id="selInit">
+            <option value="glorot_uniform" selected>glorot_uniform</option>
+            <option value="glorot_normal">glorot_normal</option>
+            <option value="he_normal">he_normal</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label" for="selOpt">Optimizer</label>
+          <select id="selOpt">
+            <option value="adam" selected>Adam</option>
+            <option value="sgd">SGD</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label" for="selLr">Learning Rate</label>
+          <select id="selLr">
+            <option value="0.0003">0.0003</option>
+            <option value="0.001">0.001</option>
+            <option value="0.003">0.003</option>
+            <option value="0.01">0.01</option>
+            <option value="0.03" selected>0.03</option>
+            <option value="0.1">0.1</option>
+            <option value="0.3">0.3</option>
+          </select>
+        </div>
+
+        <div class="control-row" id="lossCtrlRow">
+          <label class="control-label" for="selLoss">Loss</label>
+          <select id="selLoss">
+            <option value="cross_entropy" selected>cross_entropy</option>
+            <option value="mse_loss">mse_loss</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label" for="selBatch">Batch Size</label>
+          <select id="selBatch">
+            <option value="8">8</option>
+            <option value="16">16</option>
+            <option value="32" selected>32</option>
+            <option value="64">64</option>
+            <option value="0">Full Batch</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <label class="control-label" for="selPrec">Precision (T)</label>
+          <select id="selPrec">
+            <option value="Float32" selected>Float32</option>
+            <option value="Float64">Float64</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>Dropout</span><span class="num" id="valDropout">0.00</span></div>
+          <input type="range" id="inpDropout" min="0" max="0.5" step="0.05" value="0" />
+        </div>
+
+        <div class="control-row">
+          <div class="control-label"><span>L2 Decay</span><span class="num" id="valWd">0.000</span></div>
+          <input type="range" id="inpWd" min="0" max="0.03" step="0.001" value="0" />
+        </div>
+
+        <div class="control-row" id="sgdExtras" style="display: none;">
+          <div class="control-label"><span>Momentum</span><span class="num" id="valMom">0.90</span></div>
+          <input type="range" id="inpMom" min="0" max="0.95" step="0.05" value="0.9" />
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkNesterov" checked />
+            Nesterov momentum
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Equivalent JuliaNet.jl Code</span>
+        <button id="btnCopyCode" class="sm">Copy Code</button>
+      </div>
+      <pre class="code-block" id="codeBlock"></pre>
+    </div>
+  </section>
+
+  <!-- RIGHT COLUMN: Mode-Specific Visualization + FitHistory -->
+  <section class="col col-right">
+    <!-- 2D Decision Boundary Card -->
+    <div class="card" id="card2dPlot">
+      <div class="card-header">
+        <span class="card-title">Decision Boundary</span>
+        <span style="font-size: 11px; color: var(--muted);">Click to add point</span>
+      </div>
+      <div class="canvas-stage">
+        <canvas id="boundaryCanvas" width="440" height="440"></canvas>
+        <div class="canvas-hud" id="canvasHud"></div>
+      </div>
+      <div class="legend-row">
+        <div class="legend-items">
+          <span class="legend-dot"><i style="background:var(--c0)"></i>C0</span>
+          <span class="legend-dot"><i style="background:var(--c1)"></i>C1</span>
+          <span class="legend-dot" id="legC2" style="display:none;"><i style="background:var(--c2)"></i>C2</span>
+        </div>
+        <div class="legend-items">
+          <span class="legend-dot"><i style="background:#cbd5e1"></i>Train</span>
+          <span class="legend-dot val"><i></i>Val</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vision Draw Pad + Predictions Card -->
+    <div class="card hidden" id="cardVisionDraw">
+      <div class="card-header">
+        <span class="card-title">Test Your Model — Draw Here</span>
+        <button id="btnClearDraw" class="sm">Clear Pad</button>
+      </div>
+      <div class="draw-row">
+        <canvas id="drawCanvas" width="168" height="168"></canvas>
+        <div class="prob-bars" id="probBars"></div>
+      </div>
+    </div>
+
+    <!-- Vision Validation Gallery Card -->
+    <div class="card hidden" id="cardVisionGallery">
+      <div class="card-header">
+        <span class="card-title">Validation Predictions (Sample of 16)</span>
+        <span style="font-size: 11px; color: var(--muted);">Green = correct · Red = miss</span>
+      </div>
+      <div class="gallery-grid" id="galleryGrid"></div>
+    </div>
+
+    <!-- 1D Regression Plot Card -->
+    <div class="card hidden" id="card1dPlot">
+      <div class="card-header">
+        <span class="card-title">1D Function Fit</span>
+        <span style="font-size: 11px; color: var(--muted);">Dashed = true · Solid = JuliaNet</span>
+      </div>
+      <div class="canvas-stage" style="aspect-ratio: 4 / 3; cursor: default;">
+        <canvas id="regressCanvas" width="440" height="330"></canvas>
+      </div>
+    </div>
+
+    <!-- FitHistory Card -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">FitHistory Metrics</span>
+        <span style="font-size: 11px; color: var(--muted);" id="optSummary"></span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="m-label" id="lblTrainLoss">Train Loss</div>
+          <div class="m-val" id="mTrainLoss">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="m-label" id="lblValLoss">Val Loss</div>
+          <div class="m-val" id="mValLoss">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="m-label" id="lblTrainAcc">Train Accuracy</div>
+          <div class="m-val" id="mTrainAcc">—</div>
+        </div>
+        <div class="metric-box">
+          <div class="m-label" id="lblValAcc">Val Accuracy</div>
+          <div class="m-val" id="mValAcc">—</div>
+        </div>
+      </div>
+
+      <canvas id="chartCanvas" width="360" height="125"></canvas>
+    </div>
+  </section>
+</main>
+
+<!-- SAVED RUNS & COMPARISON STUDIO -->
+<section class="compare-section">
+  <div class="card">
+    <div class="card-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span class="card-title">Saved Runs &amp; Comparison</span>
+        <span class="pill" style="padding:2px 8px; font-size:11px;"><span class="val" id="savedCount">0</span>&nbsp;<span class="label">saved</span></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <select id="selCompareMetric" style="width:auto; padding:4px 8px; font-size:11px;">
+          <option value="val_loss" selected>Overlay: Val Loss</option>
+          <option value="train_loss">Overlay: Train Loss</option>
+          <option value="val_acc">Overlay: Val Accuracy / R²</option>
+        </select>
+        <button id="btnClearRuns" class="sm">Clear All</button>
+      </div>
+    </div>
+
+    <div id="compareEmpty" class="empty-runs">
+      No saved runs yet. Train a model and click <b>💾 Save Run</b> in the top bar to snapshot its curve, metrics, and config for side-by-side comparison.
+    </div>
+
+    <div id="compareContent" class="compare-grid hidden">
+      <div>
+        <canvas id="compareChart" width="380" height="220"></canvas>
+      </div>
+      <div class="runs-table-wrap">
+        <table class="runs-table">
+          <thead>
+            <tr>
+              <th>Plot</th>
+              <th>Preview</th>
+              <th>Run Name</th>
+              <th>Dataset</th>
+              <th>Architecture</th>
+              <th>Optimizer</th>
+              <th>Params</th>
+              <th>Ep</th>
+              <th>Train Loss</th>
+              <th>Val Loss</th>
+              <th>Val Score</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="runsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const CLASS_RGB = [
+    [59, 130, 246],
+    [249, 115, 22],
+    [16, 185, 129],
+  ];
+  const CLASS_HEX = ['#3b82f6', '#f97316', '#10b981'];
+  const RUN_COLORS = ['#38bdf8', '#f97316', '#34d399', '#e879f9', '#facc15', '#fb7185', '#a78bfa', '#2dd4bf'];
+  const FEAT_LABELS = {
+    x1: 'x₁', x2: 'x₂', x1sq: 'x₁²', x2sq: 'x₂²',
+    x1x2: 'x₁x₂', sinx1: 'sin(x₁)', sinx2: 'sin(x₂)'
+  };
+  const DOMAIN_MIN = -3.0, DOMAIN_MAX = 3.0;
+  const IMG_SIZE = 12;
+  const STORAGE_KEY = 'julianet_playground_runs_v1';
+
+  const MODE_DEFAULTS = {
+    classify2d: { dataset: 'spiral', hidden_layers: [8, 8], activation: 'tanh', lr: 0.03, n_samples: 240, noise: 0.15, batch_size: 32, loss: 'cross_entropy' },
+    vision:     { dataset: 'digits', hidden_layers: [24], activation: 'relu', lr: 0.01, n_samples: 400, noise: 0.12, batch_size: 32, loss: 'cross_entropy', model_type: 'cnn', conv_filters: 6 },
+    regress1d:  { dataset: 'sin', hidden_layers: [16, 16], activation: 'tanh', lr: 0.03, n_samples: 160, noise: 0.15, batch_size: 32, loss: 'mse_loss' },
+  };
+
+  let config = {
+    mode: 'classify2d',
+    dataset: 'spiral',
+    noise: 0.15,
+    n_samples: 240,
+    val_ratio: 0.25,
+    seed: 42,
+    features: ['x1', 'x2'],
+    hidden_layers: [8, 8],
+    model_type: 'cnn',
+    conv_filters: 6,
+    activation: 'tanh',
+    initializer: 'glorot_uniform',
+    precision: 'Float32',
+    dropout: 0.0,
+    optimizer: 'adam',
+    lr: 0.03,
+    momentum: 0.9,
+    nesterov: true,
+    weight_decay: 0.0,
+    loss: 'cross_entropy',
+    batch_size: 32,
+  };
+
+  let activeBrush = 0;
+  let isPlaying = false;
+  let stepInFlight = false;
+  let lastData = null;
+  let lastPayload = null;
+  let savedRuns = [];
+
+  // Draw pad state (12x12 float buffer)
+  const drawGrid = new Float32Array(IMG_SIZE * IMG_SIZE);
+  let isDrawing = false;
+
+  const $ = id => document.getElementById(id);
+  const btnPlay = $('btnPlay');
+  const boundaryCanvas = $('boundaryCanvas');
+  const bCtx = boundaryCanvas.getContext('2d');
+  const regressCanvas = $('regressCanvas');
+  const rCtx = regressCanvas.getContext('2d');
+  const drawCanvas = $('drawCanvas');
+  const dCtx = drawCanvas.getContext('2d');
+  const chartCanvas = $('chartCanvas');
+  const cCtx = chartCanvas.getContext('2d');
+  const compareCanvas = $('compareChart');
+  const cmpCtx = compareCanvas.getContext('2d');
+  const canvasHud = $('canvasHud');
+  const netSvg = $('netSvg');
+
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+
+  async function api(path, body = null) {
+    const opts = body !== null
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+      : { method: 'GET' };
+    const res = await fetch(path, opts);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  }
+
+  function setPlaying(val) {
+    isPlaying = val;
+    btnPlay.textContent = isPlaying ? '❚❚ Pause' : '▶ Train';
+    btnPlay.classList.toggle('running', isPlaying);
+    if (isPlaying) trainLoop();
+  }
+
+  async function trainLoop() {
+    if (!isPlaying || stepInFlight) return;
+    stepInFlight = true;
+    try {
+      const stepN = config.mode === 'vision' ? 1 : 2;
+      const payload = await api('/api/step', { epochs: stepN });
+      applyPayload(payload);
+    } catch (err) {
+      console.error(err);
+      setPlaying(false);
+    } finally {
+      stepInFlight = false;
+      if (isPlaying) requestAnimationFrame(trainLoop);
+    }
+  }
+
+  async function reinit(keepData = false) {
+    setPlaying(false);
+    try {
+      const payload = await api('/api/init', { ...config, keep_data: keepData });
+      applyPayload(payload);
+    } catch (err) {
+      console.error(err);
+      showToast('Error: ' + err.message);
+    }
+  }
+
+  function syncControlsToConfig() {
+    $('modeTabs').querySelectorAll('.mode-tab').forEach(b => b.classList.toggle('active', b.dataset.mode === config.mode));
+
+    const is2d = config.mode === 'classify2d';
+    const isVis = config.mode === 'vision';
+    const is1d = config.mode === 'regress1d';
+
+    $('dsGrid2d').classList.toggle('hidden', !is2d);
+    $('dsGridVision').classList.toggle('hidden', !isVis);
+    $('dsGrid1d').classList.toggle('hidden', !is1d);
+    $('cardFeatures2d').classList.toggle('hidden', !is2d);
+    $('cardBrush2d').classList.toggle('hidden', !is2d);
+    $('cardVisionModel').classList.toggle('hidden', !isVis);
+    $('card2dPlot').classList.toggle('hidden', !is2d);
+    $('cardVisionDraw').classList.toggle('hidden', !isVis);
+    $('cardVisionGallery').classList.toggle('hidden', !isVis);
+    $('card1dPlot').classList.toggle('hidden', !is1d);
+    $('lossCtrlRow').classList.toggle('hidden', is1d);
+
+    const activeDsGrid = is2d ? $('dsGrid2d') : (isVis ? $('dsGridVision') : $('dsGrid1d'));
+    activeDsGrid.querySelectorAll('.dataset-btn').forEach(b => b.classList.toggle('active', b.dataset.ds === config.dataset));
+
+    $('inpNoise').value = config.noise;
+    $('valNoise').textContent = config.noise.toFixed(2);
+    $('inpSamples').value = config.n_samples;
+    $('valSamples').textContent = config.n_samples;
+    $('selAct').value = config.activation;
+    $('selInit').value = config.initializer;
+    $('selOpt').value = config.optimizer;
+    $('selLr').value = String(config.lr);
+    $('selLoss').value = config.loss;
+    $('selBatch').value = String(config.batch_size);
+    $('selPrec').value = config.precision;
+    $('inpDropout').value = config.dropout;
+    $('valDropout').textContent = config.dropout.toFixed(2);
+    $('inpWd').value = config.weight_decay;
+    $('valWd').textContent = config.weight_decay.toFixed(3);
+    $('inpMom').value = config.momentum;
+    $('valMom').textContent = config.momentum.toFixed(2);
+    $('chkNesterov').checked = !!config.nesterov;
+    $('sgdExtras').style.display = config.optimizer === 'sgd' ? 'flex' : 'none';
+    $('selVisionType').value = config.model_type;
+    $('selConvFilters').value = String(config.conv_filters);
+    $('convFilterRow').classList.toggle('hidden', config.model_type !== 'cnn');
+
+    $('featureChips').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', config.features.includes(c.dataset.feat)));
+
+    $('lblTrainLoss').textContent = is1d ? 'Train MSE' : 'Train Loss';
+    $('lblValLoss').textContent = is1d ? 'Val MSE' : 'Val Loss';
+    $('lblTrainAcc').textContent = is1d ? 'Train R²' : 'Train Accuracy';
+    $('lblValAcc').textContent = is1d ? 'Val R²' : 'Val Accuracy';
+  }
+
+  function applyPayload(payload) {
+    lastPayload = payload;
+    if (payload.data) lastData = payload.data;
+
+    $('statEpoch').textContent = payload.epoch;
+    $('statParams').textContent = payload.num_parameters;
+    $('statPrecision').textContent = payload.config.precision;
+    $('optSummary').textContent = payload.optimizer_summary || '';
+
+    const h = payload.history;
+    const last = arr => (arr && arr.length > 0 && arr[arr.length - 1] !== null) ? arr[arr.length - 1] : null;
+    const fmtLoss = v => v === null ? '—' : v.toFixed(4);
+    const fmtScore = v => {
+      if (v === null) return '—';
+      return payload.mode === 'regress1d' ? v.toFixed(3) : (v * 100).toFixed(1) + '%';
+    };
+
+    $('mTrainLoss').textContent = fmtLoss(last(h.train_loss));
+    $('mValLoss').textContent = fmtLoss(last(h.val_loss));
+    $('mTrainAcc').textContent = fmtScore(last(h.train_acc));
+    $('mValAcc').textContent = fmtScore(last(h.val_acc));
+
+    if (payload.mode === 'classify2d') {
+      $('legC2').style.display = payload.num_classes >= 3 ? 'inline-flex' : 'none';
+      $('svgWrap').classList.remove('hidden');
+      $('convKernelsWrap').classList.add('hidden');
+      renderBoundary(payload.grid_probs, payload.grid_res, lastData);
+      renderNetwork(payload.layers);
+    } else if (payload.mode === 'vision') {
+      const convLayer = payload.layers.find(l => l.type === 'Conv');
+      if (convLayer) {
+        $('svgWrap').classList.add('hidden');
+        $('convKernelsWrap').classList.remove('hidden');
+        renderConvKernels(convLayer.kernels);
+      } else {
+        $('svgWrap').classList.add('hidden');
+        $('convKernelsWrap').classList.add('hidden');
+      }
+      renderGallery(payload.val_gallery || [], payload.class_names || []);
+      predictDrawPad();
+    } else {
+      $('svgWrap').classList.remove('hidden');
+      $('convKernelsWrap').classList.add('hidden');
+      renderRegression(payload.curve, lastData);
+      renderNetwork(payload.layers);
+    }
+
+    renderChart(h);
+    renderLayerBadges(payload);
+    renderJuliaCode(payload);
+  }
+
+  // =========================================================================
+  // 2D Decision Boundary Renderer
+  // =========================================================================
+  const offscreen = document.createElement('canvas');
+  function renderBoundary(gridProbs, res, data) {
+    const W = boundaryCanvas.width, H = boundaryCanvas.height;
+    if (offscreen.width !== res || offscreen.height !== res) {
+      offscreen.width = res; offscreen.height = res;
+    }
+    const oCtx = offscreen.getContext('2d');
+    const img = oCtx.createImageData(res, res);
+    const px = img.data;
+    const nCls = gridProbs.length;
+
+    for (let i = 0; i < res * res; i++) {
+      let r = 18, g = 21, b = 30;
+      for (let c = 0; c < nCls; c++) {
+        const p = gridProbs[c][i] || 0;
+        const rgb = CLASS_RGB[c % CLASS_RGB.length];
+        r += rgb[0] * p * 0.72;
+        g += rgb[1] * p * 0.72;
+        b += rgb[2] * p * 0.72;
+      }
+      const idx = i * 4;
+      px[idx] = Math.min(255, r);
+      px[idx + 1] = Math.min(255, g);
+      px[idx + 2] = Math.min(255, b);
+      px[idx + 3] = 255;
+    }
+    oCtx.putImageData(img, 0, 0);
+
+    bCtx.clearRect(0, 0, W, H);
+    bCtx.imageSmoothingEnabled = true;
+    bCtx.drawImage(offscreen, 0, 0, W, H);
+
+    bCtx.strokeStyle = 'rgba(255,255,255,0.14)';
+    bCtx.lineWidth = 1;
+    bCtx.beginPath();
+    bCtx.moveTo(W / 2, 0); bCtx.lineTo(W / 2, H);
+    bCtx.moveTo(0, H / 2); bCtx.lineTo(W, H / 2);
+    bCtx.stroke();
+
+    if (!data || !data.train_x) return;
+    const toX = x => ((x - DOMAIN_MIN) / (DOMAIN_MAX - DOMAIN_MIN)) * W;
+    const toY = y => ((DOMAIN_MAX - y) / (DOMAIN_MAX - DOMAIN_MIN)) * H;
+
+    for (let i = 0; i < data.train_x.length; i++) {
+      const cx = toX(data.train_x[i]), cy = toY(data.train_y[i]);
+      const col = CLASS_HEX[data.train_labels[i] % CLASS_HEX.length];
+      bCtx.beginPath();
+      bCtx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      bCtx.fillStyle = col;
+      bCtx.fill();
+      bCtx.lineWidth = 1.4;
+      bCtx.strokeStyle = '#ffffff';
+      bCtx.stroke();
+    }
+    for (let i = 0; i < data.val_x.length; i++) {
+      const cx = toX(data.val_x[i]), cy = toY(data.val_y[i]);
+      const col = CLASS_HEX[data.val_labels[i] % CLASS_HEX.length];
+      bCtx.beginPath();
+      bCtx.arc(cx, cy, 4.7, 0, Math.PI * 2);
+      bCtx.fillStyle = '#0f1117';
+      bCtx.fill();
+      bCtx.lineWidth = 2.2;
+      bCtx.strokeStyle = col;
+      bCtx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 1D Regression Renderer
+  // =========================================================================
+  function renderRegression(curve, data) {
+    if (!curve) return;
+    const W = regressCanvas.width, H = regressCanvas.height;
+    rCtx.clearRect(0, 0, W, H);
+    rCtx.fillStyle = '#0d1018';
+    rCtx.fillRect(0, 0, W, H);
+
+    const pad = { l: 38, r: 16, t: 18, b: 24 };
+    const pW = W - pad.l - pad.r;
+    const pH = H - pad.t - pad.b;
+
+    const allY = [...curve.y_true, ...curve.y_pred, ...(data ? data.train_y : [])];
+    const yMin = Math.min(-1.6, ...allY) - 0.15;
+    const yMax = Math.max(1.6, ...allY) + 0.15;
+
+    const toX = x => pad.l + ((x - DOMAIN_MIN) / (DOMAIN_MAX - DOMAIN_MIN)) * pW;
+    const toY = y => pad.t + (1 - (y - yMin) / (yMax - yMin)) * pH;
+
+    // Grid
+    rCtx.strokeStyle = '#1e2433';
+    rCtx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + (i / 4) * pH;
+      rCtx.beginPath(); rCtx.moveTo(pad.l, y); rCtx.lineTo(W - pad.r, y); rCtx.stroke();
+    }
+    // Zero axes
+    rCtx.strokeStyle = 'rgba(255,255,255,0.16)';
+    rCtx.beginPath();
+    rCtx.moveTo(toX(0), pad.t); rCtx.lineTo(toX(0), H - pad.b);
+    rCtx.moveTo(pad.l, toY(0)); rCtx.lineTo(W - pad.r, toY(0));
+    rCtx.stroke();
+
+    // Points
+    if (data && data.train_x) {
+      for (let i = 0; i < data.train_x.length; i++) {
+        rCtx.beginPath();
+        rCtx.arc(toX(data.train_x[i]), toY(data.train_y[i]), 3.5, 0, Math.PI * 2);
+        rCtx.fillStyle = 'rgba(56, 189, 248, 0.72)';
+        rCtx.fill();
+      }
+      for (let i = 0; i < data.val_x.length; i++) {
+        rCtx.beginPath();
+        rCtx.arc(toX(data.val_x[i]), toY(data.val_y[i]), 3.8, 0, Math.PI * 2);
+        rCtx.strokeStyle = '#f97316';
+        rCtx.lineWidth = 1.6;
+        rCtx.stroke();
+      }
+    }
+
+    // True curve (dashed)
+    rCtx.save();
+    rCtx.strokeStyle = '#94a3b8';
+    rCtx.lineWidth = 1.8;
+    rCtx.setLineDash([5, 4]);
+    rCtx.beginPath();
+    curve.x.forEach((x, i) => {
+      const px = toX(x), py = toY(curve.y_true[i]);
+      if (i === 0) rCtx.moveTo(px, py); else rCtx.lineTo(px, py);
+    });
+    rCtx.stroke();
+    rCtx.restore();
+
+    // Predicted curve (glowing solid)
+    rCtx.save();
+    rCtx.strokeStyle = '#c084fc';
+    rCtx.lineWidth = 3;
+    rCtx.shadowColor = 'rgba(192, 132, 252, 0.5)';
+    rCtx.shadowBlur = 8;
+    rCtx.beginPath();
+    curve.x.forEach((x, i) => {
+      const px = toX(x), py = toY(curve.y_pred[i]);
+      if (i === 0) rCtx.moveTo(px, py); else rCtx.lineTo(px, py);
+    });
+    rCtx.stroke();
+    rCtx.restore();
+  }
+
+  // =========================================================================
+  // Vision: Learned Conv Kernels + Validation Gallery + Interactive Draw Pad
+  // =========================================================================
+  function renderConvKernels(kernels) {
+    const grid = $('kernelsGrid');
+    grid.innerHTML = '';
+    kernels.forEach((kmat, idx) => {
+      const item = document.createElement('div');
+      item.className = 'kernel-item';
+      const cv = document.createElement('canvas');
+      cv.width = 48; cv.height = 48;
+      const ctx = cv.getContext('2d');
+      let maxAbs = 0.01;
+      kmat.forEach(row => row.forEach(v => { if (Math.abs(v) > maxAbs) maxAbs = Math.abs(v); }));
+      const cell = 16;
+      for (let r = 0; r < kmat.length; r++) {
+        for (let c = 0; c < kmat[r].length; c++) {
+          const v = kmat[r][c] / maxAbs;
+          if (v >= 0) {
+            ctx.fillStyle = `rgb(${Math.round(24 + 32 * v)}, ${Math.round(30 + 160 * v)}, ${Math.round(45 + 205 * v)})`;
+          } else {
+            const a = -v;
+            ctx.fillStyle = `rgb(${Math.round(24 + 225 * a)}, ${Math.round(30 + 60 * a)}, ${Math.round(45 + 75 * a)})`;
+          }
+          ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+      const lbl = document.createElement('span');
+      lbl.textContent = `F${idx + 1}`;
+      item.appendChild(cv);
+      item.appendChild(lbl);
+      grid.appendChild(item);
+    });
+  }
+
+  function renderGallery(gallery, classNames) {
+    const grid = $('galleryGrid');
+    grid.innerHTML = '';
+    gallery.forEach(item => {
+      const ok = item.pred === item.label;
+      const cell = document.createElement('div');
+      cell.className = 'gallery-cell ' + (ok ? 'ok' : 'err');
+      const cv = document.createElement('canvas');
+      cv.width = IMG_SIZE; cv.height = IMG_SIZE;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(IMG_SIZE, IMG_SIZE);
+      for (let i = 0; i < IMG_SIZE * IMG_SIZE; i++) {
+        const v = Math.round(Math.max(0, Math.min(1, item.pixels[i])) * 255);
+        img.data[i * 4] = v;
+        img.data[i * 4 + 1] = v;
+        img.data[i * 4 + 2] = Math.min(255, Math.round(v * 1.08));
+        img.data[i * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const pName = classNames[item.pred] ?? item.pred;
+      const tName = classNames[item.label] ?? item.label;
+      const lbl = document.createElement('div');
+      lbl.className = 'g-lbl';
+      lbl.innerHTML = `<b>${pName}</b>` + (ok ? '' : ` (${tName})`);
+      cell.appendChild(cv);
+      cell.appendChild(lbl);
+      grid.appendChild(cell);
+    });
+  }
+
+  function renderDrawPad() {
+    const W = drawCanvas.width, H = drawCanvas.height;
+    const cell = W / IMG_SIZE;
+    dCtx.fillStyle = '#0b0d12';
+    dCtx.fillRect(0, 0, W, H);
+    for (let r = 0; r < IMG_SIZE; r++) {
+      for (let c = 0; c < IMG_SIZE; c++) {
+        const v = drawGrid[r * IMG_SIZE + c];
+        if (v > 0.01) {
+          const b = Math.round(v * 255);
+          dCtx.fillStyle = `rgb(${b}, ${b}, ${Math.min(255, Math.round(b * 1.08))})`;
+          dCtx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+    }
+    // Faint grid
+    dCtx.strokeStyle = 'rgba(255,255,255,0.06)';
+    dCtx.lineWidth = 1;
+    for (let i = 1; i < IMG_SIZE; i++) {
+      dCtx.beginPath(); dCtx.moveTo(i * cell, 0); dCtx.lineTo(i * cell, H); dCtx.stroke();
+      dCtx.beginPath(); dCtx.moveTo(0, i * cell); dCtx.lineTo(W, i * cell); dCtx.stroke();
+    }
+  }
+
+  function paintAt(evt) {
+    const rect = drawCanvas.getBoundingClientRect();
+    const x = ((evt.clientX - rect.left) / rect.width) * IMG_SIZE;
+    const y = ((evt.clientY - rect.top) / rect.height) * IMG_SIZE;
+    for (let r = 0; r < IMG_SIZE; r++) {
+      for (let c = 0; c < IMG_SIZE; c++) {
+        const dist = Math.hypot((c + 0.5) - x, (r + 0.5) - y);
+        const ink = Math.exp(-(dist * dist) / 0.85);
+        const idx = r * IMG_SIZE + c;
+        if (ink > drawGrid[idx]) drawGrid[idx] = Math.min(1, ink);
+      }
+    }
+    renderDrawPad();
+    predictDrawPad();
+  }
+
+  let predTimer = null;
+  function predictDrawPad() {
+    if (config.mode !== 'vision') return;
+    clearTimeout(predTimer);
+    predTimer = setTimeout(async () => {
+      try {
+        const res = await api('/api/predict_image', { pixels: Array.from(drawGrid) });
+        renderProbBars(res.probs || [], res.pred, res.class_names || []);
+      } catch {}
+    }, 35);
+  }
+
+  function renderProbBars(probs, pred, classNames) {
+    const wrap = $('probBars');
+    if (!probs.length) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = probs.map((p, i) => `
+      <div class="prob-row ${i === pred ? 'top' : ''}">
+        <span>${classNames[i] ?? i}</span>
+        <div class="prob-track"><div class="prob-fill" style="width:${(p * 100).toFixed(1)}%"></div></div>
+        <span style="text-align:right">${(p * 100).toFixed(0)}%</span>
+      </div>
+    `).join('');
+  }
+
+  drawCanvas.addEventListener('pointerdown', e => { isDrawing = true; drawCanvas.setPointerCapture(e.pointerId); paintAt(e); });
+  drawCanvas.addEventListener('pointermove', e => { if (isDrawing) paintAt(e); });
+  drawCanvas.addEventListener('pointerup', () => { isDrawing = false; });
+  $('btnClearDraw').addEventListener('click', () => { drawGrid.fill(0); renderDrawPad(); predictDrawPad(); });
+  renderDrawPad();
+
+  // =========================================================================
+  // Network Topology SVG (2D & 1D MLPs)
+  // =========================================================================
+  function renderNetwork(layers) {
+    const denseLayers = (layers || []).filter(l => l.type === 'Dense');
+    if (!denseLayers.length) return;
+    const W = 640, H = 260, padX = 56, padY = 24;
+    const sizes = [denseLayers[0].in, ...denseLayers.map(l => l.out)];
+    const nCols = sizes.length;
+    const colX = i => padX + (nCols === 1 ? 0 : (i / (nCols - 1)) * (W - 2 * padX));
+    const MAX_DRAW = 12;
+
+    const nodePos = sizes.map((cnt, ci) => {
+      const drawCnt = Math.min(cnt, MAX_DRAW);
+      const x = colX(ci);
+      const availH = H - 2 * padY;
+      const step = drawCnt > 1 ? availH / (drawCnt - 1) : 0;
+      const startY = drawCnt > 1 ? padY : H / 2;
+      return Array.from({ length: drawCnt }, (_, r) => ({ x, y: startY + r * step }));
+    });
+
+    let parts = [];
+    for (let li = 0; li < denseLayers.length; li++) {
+      const Wmat = denseLayers[li].weights;
+      if (!Wmat || !Wmat.length) continue;
+      const srcNodes = nodePos[li], dstNodes = nodePos[li + 1];
+      let maxAbs = 0.001;
+      for (let r = 0; r < Wmat.length; r++)
+        for (let c = 0; c < Wmat[r].length; c++)
+          if (Math.abs(Wmat[r][c]) > maxAbs) maxAbs = Math.abs(Wmat[r][c]);
+
+      for (let r = 0; r < dstNodes.length; r++) {
+        for (let c = 0; c < srcNodes.length; c++) {
+          const w = Wmat[r][c];
+          const norm = Math.min(1, Math.abs(w) / maxAbs);
+          const color = w >= 0 ? '#38bdf8' : '#fb7185';
+          parts.push(
+            `<line x1="${srcNodes[c].x.toFixed(1)}" y1="${srcNodes[c].y.toFixed(1)}" ` +
+            `x2="${dstNodes[r].x.toFixed(1)}" y2="${dstNodes[r].y.toFixed(1)}" ` +
+            `stroke="${color}" stroke-opacity="${(0.12 + 0.78 * norm).toFixed(2)}" stroke-width="${(0.5 + 2.4 * norm).toFixed(2)}" />`
+          );
+        }
+      }
+    }
+
+    for (let ci = 0; ci < nCols; ci++) {
+      const nodes = nodePos[ci];
+      const isInput = ci === 0, isOutput = ci === nCols - 1;
+      const biases = ci > 0 ? denseLayers[ci - 1].biases : null;
+      for (let r = 0; r < nodes.length; r++) {
+        const { x, y } = nodes[r];
+        let fill = '#1e2433', stroke = '#94a3b8';
+        if (isInput) stroke = '#a78bfa';
+        else if (isOutput) {
+          stroke = config.mode === 'regress1d' ? '#c084fc' : CLASS_HEX[r % CLASS_HEX.length];
+          fill = stroke + '33';
+        } else if (biases && biases[r] !== undefined) {
+          stroke = biases[r] >= 0 ? '#38bdf8' : '#fb7185';
+        }
+        const radius = nodes.length > 9 ? 7 : 9.5;
+        parts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="2" />`);
+        if (isInput) {
+          const lbl = config.mode === 'regress1d' ? 'x' : (FEAT_LABELS[config.features[r]] || '');
+          parts.push(`<text x="${(x - 15).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#cbd5e1" font-size="11" font-family="ui-monospace, monospace">${lbl}</text>`);
+        }
+        if (isOutput) {
+          const lbl = config.mode === 'regress1d' ? 'ŷ' : `C${r}`;
+          parts.push(`<text x="${(x + 15).toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="start" fill="${stroke}" font-size="11" font-weight="700" font-family="ui-monospace, monospace">${lbl}</text>`);
+        }
+      }
+      if (sizes[ci] > MAX_DRAW) {
+        parts.push(`<text x="${colX(ci).toFixed(1)}" y="${H - 5}" text-anchor="middle" fill="#8b95ad" font-size="10">+${sizes[ci] - MAX_DRAW} more</text>`);
+      }
+    }
+    netSvg.innerHTML = parts.join('');
+  }
+
+  // =========================================================================
+  // Layer Badges
+  // =========================================================================
+  function renderLayerBadges(payload) {
+    const wrap = $('layerBadges');
+    const items = [];
+
+    if (config.mode === 'vision') {
+      if (config.model_type === 'cnn') {
+        items.push(`
+          <div class="layer-ctrl"><span class="l-name">Image</span><div class="l-btns"><span class="l-count">12×12</span></div></div>
+          <div class="layer-ctrl conv-badge"><span class="l-name">Conv 3×3</span><div class="l-btns"><span class="l-count">${config.conv_filters} ch</span></div></div>
+          <div class="layer-ctrl conv-badge"><span class="l-name">MaxPool</span><div class="l-btns"><span class="l-count">2×2</span></div></div>
+          <div class="layer-ctrl"><span class="l-name">Flatten</span><div class="l-btns"><span class="l-count">${25 * config.conv_filters}</span></div></div>
+        `);
+      } else {
+        items.push(`<div class="layer-ctrl"><span class="l-name">Pixels</span><div class="l-btns"><span class="l-count">144</span></div></div>`);
+      }
+    } else if (config.mode === 'regress1d') {
+      items.push(`<div class="layer-ctrl"><span class="l-name">Input</span><div class="l-btns"><span class="l-count">1</span></div></div>`);
+    } else {
+      items.push(`<div class="layer-ctrl"><span class="l-name">Input</span><div class="l-btns"><span class="l-count">${config.features.length}</span></div></div>`);
+    }
+
+    const maxNeurons = config.mode === 'vision' ? 64 : 32;
+    config.hidden_layers.forEach((n, idx) => {
+      items.push(`
+        <div class="layer-ctrl">
+          <span class="l-name">Dense ${idx + 1}</span>
+          <div class="l-btns">
+            <button class="sm" data-lidx="${idx}" data-delta="-1" ${n <= 1 ? 'disabled' : ''}>−</button>
+            <span class="l-count">${n}</span>
+            <button class="sm" data-lidx="${idx}" data-delta="1" ${n >= maxNeurons ? 'disabled' : ''}>+</button>
+          </div>
+        </div>
+      `);
+    });
+
+    const outLabel = config.mode === 'regress1d' ? 'Identity' : 'Softmax';
+    const outCnt = payload ? payload.num_classes : 2;
+    items.push(`<div class="layer-ctrl"><span class="l-name">${outLabel}</span><div class="l-btns"><span class="l-count">${outCnt}</span></div></div>`);
+
+    wrap.innerHTML = items.join('');
+    wrap.querySelectorAll('button[data-lidx]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.lidx, 10);
+        const delta = parseInt(btn.dataset.delta, 10);
+        const cur = config.hidden_layers[idx];
+        const step = (cur >= 16 && delta > 0) ? 4 : ((cur > 16 && delta < 0) ? -4 : (cur >= 10 && delta > 0 ? 2 : delta));
+        config.hidden_layers[idx] = Math.max(1, Math.min(maxNeurons, cur + step));
+        reinit(true);
+      });
+    });
+
+    $('btnAddLayer').disabled = config.hidden_layers.length >= 5;
+    $('btnRemLayer').disabled = config.hidden_layers.length <= 0;
+  }
+
+  // =========================================================================
+  // Single-Run Loss Chart
+  // =========================================================================
+  function renderChart(h) {
+    const W = chartCanvas.width, H = chartCanvas.height;
+    cCtx.clearRect(0, 0, W, H);
+    const tl = (h.train_loss || []).filter(v => v !== null);
+    const vl = (h.val_loss || []).filter(v => v !== null);
+    if (tl.length < 2) {
+      cCtx.fillStyle = '#64748b';
+      cCtx.font = '11px -apple-system, sans-serif';
+      cCtx.fillText('Press Train or +10 to plot loss curves', 14, H / 2 + 4);
+      return;
+    }
+
+    const pad = { l: 38, r: 10, t: 14, b: 16 };
+    const pW = W - pad.l - pad.r, pH = H - pad.t - pad.b;
+    const maxV = Math.max(0.05, ...tl, ...vl);
+
+    cCtx.strokeStyle = '#1f2535';
+    cCtx.lineWidth = 1;
+    for (let i = 0; i <= 3; i++) {
+      const y = pad.t + (i / 3) * pH;
+      cCtx.beginPath(); cCtx.moveTo(pad.l, y); cCtx.lineTo(W - pad.r, y); cCtx.stroke();
+      cCtx.fillStyle = '#64748b';
+      cCtx.font = '10px ui-monospace, monospace';
+      cCtx.fillText((maxV * (1 - i / 3)).toFixed(2), 4, y + 3);
+    }
+
+    const drawLine = (arr, color, dashed) => {
+      if (arr.length < 2) return;
+      cCtx.save();
+      cCtx.strokeStyle = color;
+      cCtx.lineWidth = 2;
+      if (dashed) cCtx.setLineDash([4, 3]);
+      cCtx.beginPath();
+      arr.forEach((v, i) => {
+        const x = pad.l + (i / (arr.length - 1)) * pW;
+        const y = pad.t + (1 - v / maxV) * pH;
+        if (i === 0) cCtx.moveTo(x, y); else cCtx.lineTo(x, y);
+      });
+      cCtx.stroke();
+      cCtx.restore();
+    };
+
+    drawLine(tl, '#38bdf8', false);
+    drawLine(vl, '#f97316', true);
+
+    cCtx.font = '10px -apple-system, sans-serif';
+    cCtx.fillStyle = '#38bdf8'; cCtx.fillText('— Train', W - 115, 11);
+    cCtx.fillStyle = '#f97316'; cCtx.fillText('-- Val', W - 56, 11);
+  }
+
+  // =========================================================================
+  // Live JuliaNet.jl Code Generator
+  // =========================================================================
+  function renderJuliaCode(payload) {
+    const T = config.precision, act = config.activation, init = config.initializer, drop = config.dropout;
+    const numClasses = payload.num_classes;
+    const layerLines = [];
+
+    const fmtDense = (inD, outD, a, isOut) => {
+      const kw = [];
+      if (init !== 'glorot_uniform') kw.push(`init = ${init}`);
+      if (!isOut && drop > 0) kw.push(`dropout = ${drop}`);
+      if (T !== 'Float32') kw.push(`T = ${T}`);
+      return `    Dense(${inD} => ${outD}, ${a}${kw.length ? '; ' + kw.join(', ') : ''}),`;
+    };
+
+    if (config.mode === 'vision' && config.model_type === 'cnn') {
+      const ckw = [];
+      if (init !== 'glorot_uniform') ckw.push(`init = ${init}`);
+      if (T !== 'Float32') ckw.push(`T = ${T}`);
+      layerLines.push(`    Conv((3, 3), 1 => ${config.conv_filters}, ${act}${ckw.length ? '; ' + ckw.join(', ') : ''}),`);
+      layerLines.push(`    MaxPool((2, 2)),`);
+      layerLines.push(`    Flatten(),`);
+      let inD = 25 * config.conv_filters;
+      config.hidden_layers.forEach(h => { layerLines.push(fmtDense(inD, h, act, false)); inD = h; });
+      layerLines.push(fmtDense(inD, numClasses, 'softmax', true));
+    } else {
+      const in0 = config.mode === 'vision' ? 144 : (config.mode === 'regress1d' ? 1 : config.features.length);
+      const outAct = config.mode === 'regress1d' ? 'identity' : 'softmax';
+      const dims = [in0, ...config.hidden_layers, numClasses];
+      for (let i = 0; i < dims.length - 1; i++) {
+        const isOut = i === dims.length - 2;
+        layerLines.push(fmtDense(dims[i], dims[i + 1], isOut ? outAct : act, isOut));
+      }
+    }
+
+    let optCode = '';
+    if (config.optimizer === 'sgd') {
+      const kw = [`lr = ${config.lr}`];
+      if (config.momentum > 0) kw.push(`momentum = ${config.momentum}`);
+      if (config.momentum > 0 && config.nesterov) kw.push('nesterov = true');
+      if (config.weight_decay > 0) kw.push(`weight_decay = ${config.weight_decay}`);
+      optCode = `SGD(; ${kw.join(', ')})`;
+    } else {
+      const kw = [`lr = ${config.lr}`];
+      if (config.weight_decay > 0) kw.push(`weight_decay = ${config.weight_decay}`);
+      optCode = `Adam(; ${kw.join(', ')})`;
+    }
+
+    const clsLine = config.mode === 'regress1d' ? '' : `\n    classes = 0:${numClasses - 1},`;
+    const bs = config.batch_size > 0 ? config.batch_size : 'size(X_train, ndims(X_train))';
+    const batchCall = config.mode === 'regress1d'
+      ? `batches = make_batches(X_train, Y_train; batch_size = ${bs}, shuffle = true)\nval     = make_batch(X_val, Y_val)`
+      : `batches = make_batches(X_train, y_train; batch_size = ${bs}, classes = 0:${numClasses - 1}, shuffle = true, T = ${T})\nval     = make_batch(X_val, y_val; classes = 0:${numClasses - 1}, T = ${T})`;
+    const lossName = config.mode === 'regress1d' ? 'mse_loss' : config.loss;
+
+    $('codeBlock').textContent =
+`using JuliaNet
+
+model = NeuralNetwork(
+${layerLines.join('\n')}${clsLine}
+)
+
+${batchCall}
+
+history = fit!(
+    model,
+    batches;
+    val_data  = val,
+    loss      = ${lossName},
+    optimizer = ${optCode},
+    epochs    = ${Math.max(10, payload.epoch || 30)},
+)`;
+  }
+
+  // =========================================================================
+  // Saved Runs & Multi-Run Comparison Studio
+  // =========================================================================
+  function loadSavedRuns() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) savedRuns = JSON.parse(raw);
+    } catch { savedRuns = []; }
+    renderComparison();
+  }
+
+  function persistSavedRuns() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedRuns)); } catch {}
+  }
+
+  function archSummaryString() {
+    if (config.mode === 'vision' && config.model_type === 'cnn') {
+      const h = config.hidden_layers.length ? `→${config.hidden_layers.join('→')}` : '';
+      return `Conv(${config.conv_filters})→Pool${h} (${config.activation})`;
+    }
+    const in0 = config.mode === 'vision' ? 144 : (config.mode === 'regress1d' ? 1 : config.features.length);
+    const out = lastPayload ? lastPayload.num_classes : 2;
+    return `${[in0, ...config.hidden_layers, out].join('→')} (${config.activation})`;
+  }
+
+  function captureThumbnail() {
+    try {
+      if (config.mode === 'classify2d') return boundaryCanvas.toDataURL('image/png');
+      if (config.mode === 'regress1d') return regressCanvas.toDataURL('image/png');
+      return chartCanvas.toDataURL('image/png');
+    } catch { return ''; }
+  }
+
+  function saveCurrentRun() {
+    if (!lastPayload) return;
+    const h = lastPayload.history;
+    const lastVal = arr => (arr && arr.length ? arr[arr.length - 1] : null);
+    const color = RUN_COLORS[savedRuns.length % RUN_COLORS.length];
+    const id = 'run_' + Date.now();
+    const run = {
+      id,
+      name: `Run #${savedRuns.length + 1} · ${config.dataset}`,
+      color,
+      visible: true,
+      mode: config.mode,
+      dataset: config.dataset,
+      arch: archSummaryString(),
+      optimizer: config.optimizer === 'sgd' ? `SGD ${config.lr}` : `Adam ${config.lr}`,
+      params: lastPayload.num_parameters,
+      epoch: lastPayload.epoch,
+      trainLoss: lastVal(h.train_loss),
+      valLoss: lastVal(h.val_loss),
+      valAcc: lastVal(h.val_acc),
+      history: {
+        train_loss: (h.train_loss || []).slice(),
+        val_loss: (h.val_loss || []).slice(),
+        val_acc: (h.val_acc || []).slice(),
+      },
+      thumb: captureThumbnail(),
+      config: JSON.parse(JSON.stringify(config)),
+    };
+    savedRuns.push(run);
+    persistSavedRuns();
+    renderComparison();
+    showToast(`Saved "${run.name}" (${run.epoch} epochs)`);
+  }
+
+  function renderComparison() {
+    $('savedCount').textContent = savedRuns.length;
+    $('compareEmpty').classList.toggle('hidden', savedRuns.length > 0);
+    $('compareContent').classList.toggle('hidden', savedRuns.length === 0);
+    if (!savedRuns.length) return;
+
+    // Find best valLoss (min) & best valAcc (max) across visible runs
+    const validLosses = savedRuns.map(r => r.valLoss).filter(v => v !== null && !isNaN(v));
+    const bestValLoss = validLosses.length ? Math.min(...validLosses) : null;
+    const validAccs = savedRuns.map(r => r.valAcc).filter(v => v !== null && !isNaN(v));
+    const bestValAcc = validAccs.length ? Math.max(...validAccs) : null;
+
+    const tbody = $('runsTableBody');
+    tbody.innerHTML = '';
+    savedRuns.forEach((r, idx) => {
+      const tr = document.createElement('tr');
+      const isBestLoss = bestValLoss !== null && r.valLoss === bestValLoss && savedRuns.length > 1;
+      const isBestAcc = bestValAcc !== null && r.valAcc === bestValAcc && savedRuns.length > 1;
+      const fmtL = v => (v === null || v === undefined) ? '—' : v.toFixed(4);
+      const fmtS = v => {
+        if (v === null || v === undefined) return '—';
+        return r.mode === 'regress1d' ? `R² ${v.toFixed(3)}` : `${(v * 100).toFixed(1)}%`;
+      };
+
+      tr.innerHTML = `
+        <td><input type="checkbox" data-vis="${idx}" ${r.visible ? 'checked' : ''} style="accent-color:${r.color}; cursor:pointer;" /></td>
+        <td>${r.thumb ? `<img class="run-thumb" src="${r.thumb}" alt="" />` : ''}</td>
+        <td><span class="run-swatch" style="background:${r.color}"></span><input class="run-name-input" data-rename="${idx}" value="${r.name.replace(/"/g, '&quot;')}" /></td>
+        <td>${r.dataset}</td>
+        <td class="mono" style="font-size:11px;">${r.arch}</td>
+        <td class="mono" style="font-size:11px;">${r.optimizer}</td>
+        <td class="mono">${r.params}</td>
+        <td class="mono">${r.epoch}</td>
+        <td class="mono">${fmtL(r.trainLoss)}</td>
+        <td class="mono ${isBestLoss ? 'best-val' : ''}">${fmtL(r.valLoss)}</td>
+        <td class="mono ${isBestAcc ? 'best-val' : ''}">${fmtS(r.valAcc)}</td>
+        <td>
+          <button class="sm" data-restore="${idx}" title="Restore this run's exact config">Restore</button>
+          <button class="sm" data-del="${idx}" title="Delete run">×</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('input[data-vis]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        savedRuns[parseInt(cb.dataset.vis, 10)].visible = cb.checked;
+        persistSavedRuns();
+        renderCompareChart();
+      });
+    });
+    tbody.querySelectorAll('input[data-rename]').forEach(inp => {
+      inp.addEventListener('change', () => {
+        savedRuns[parseInt(inp.dataset.rename, 10)].name = inp.value.trim() || 'Untitled Run';
+        persistSavedRuns();
+        renderCompareChart();
+      });
+    });
+    tbody.querySelectorAll('button[data-restore]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const run = savedRuns[parseInt(btn.dataset.restore, 10)];
+        config = JSON.parse(JSON.stringify(run.config));
+        syncControlsToConfig();
+        reinit(false);
+        showToast(`Restored config from "${run.name}"`);
+      });
+    });
+    tbody.querySelectorAll('button[data-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        savedRuns.splice(parseInt(btn.dataset.del, 10), 1);
+        persistSavedRuns();
+        renderComparison();
+      });
+    });
+
+    renderCompareChart();
+  }
+
+  function renderCompareChart() {
+    const W = compareCanvas.width, H = compareCanvas.height;
+    cmpCtx.clearRect(0, 0, W, H);
+    const metric = $('selCompareMetric').value;
+    const active = savedRuns.filter(r => r.visible && r.history[metric] && r.history[metric].length > 1);
+    if (!active.length) {
+      cmpCtx.fillStyle = '#64748b';
+      cmpCtx.font = '11px -apple-system, sans-serif';
+      cmpCtx.fillText('Select saved runs with >= 1 epoch to overlay curves', 18, H / 2);
+      return;
+    }
+
+    const pad = { l: 42, r: 14, t: 18, b: 24 };
+    const pW = W - pad.l - pad.r, pH = H - pad.t - pad.b;
+
+    const maxEpochs = Math.max(2, ...active.map(r => r.history[metric].length - 1));
+    const allVals = active.flatMap(r => r.history[metric].filter(v => v !== null && !isNaN(v)));
+    const isAcc = metric === 'val_acc';
+    const minV = isAcc ? Math.min(0, ...allVals) : 0;
+    const maxV = isAcc ? 1.02 : Math.max(0.1, ...allVals);
+
+    // Grid
+    cmpCtx.strokeStyle = '#1f2535';
+    cmpCtx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad.t + (i / 4) * pH;
+      cmpCtx.beginPath(); cmpCtx.moveTo(pad.l, y); cmpCtx.lineTo(W - pad.r, y); cmpCtx.stroke();
+      const val = maxV - (i / 4) * (maxV - minV);
+      cmpCtx.fillStyle = '#64748b';
+      cmpCtx.font = '10px ui-monospace, monospace';
+      cmpCtx.fillText(isAcc ? (val * 100).toFixed(0) + '%' : val.toFixed(2), 4, y + 3);
+    }
+
+    cmpCtx.fillStyle = '#64748b';
+    cmpCtx.font = '10px ui-monospace, monospace';
+    cmpCtx.fillText('0', pad.l, H - 7);
+    cmpCtx.fillText(`${maxEpochs} ep`, W - 48, H - 7);
+
+    active.forEach(r => {
+      const arr = r.history[metric];
+      cmpCtx.save();
+      cmpCtx.strokeStyle = r.color;
+      cmpCtx.lineWidth = 2.2;
+      cmpCtx.beginPath();
+      let started = false;
+      arr.forEach((v, i) => {
+        if (v === null || isNaN(v)) return;
+        const x = pad.l + (i / maxEpochs) * pW;
+        const y = pad.t + (1 - (v - minV) / (maxV - minV)) * pH;
+        if (!started) { cmpCtx.moveTo(x, y); started = true; } else cmpCtx.lineTo(x, y);
+      });
+      cmpCtx.stroke();
+      cmpCtx.restore();
+    });
+  }
+
+  // =========================================================================
+  // Event Listeners
+  // =========================================================================
+  $('modeTabs').querySelectorAll('.mode-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const mode = tab.dataset.mode;
+      if (mode === config.mode) return;
+      config.mode = mode;
+      Object.assign(config, JSON.parse(JSON.stringify(MODE_DEFAULTS[mode])));
+      syncControlsToConfig();
+      reinit(false);
+    });
+  });
+
+  btnPlay.addEventListener('click', () => setPlaying(!isPlaying));
+  $('btnStep1').addEventListener('click', async () => { setPlaying(false); applyPayload(await api('/api/step', { epochs: 1 })); });
+  $('btnStep10').addEventListener('click', async () => { setPlaying(false); applyPayload(await api('/api/step', { epochs: 10 })); });
+  $('btnReset').addEventListener('click', () => reinit(true));
+  $('btnSaveRun').addEventListener('click', saveCurrentRun);
+  $('btnClearRuns').addEventListener('click', () => { savedRuns = []; persistSavedRuns(); renderComparison(); showToast('Cleared saved runs'); });
+  $('selCompareMetric').addEventListener('change', renderCompareChart);
+
+  $('btnRegen').addEventListener('click', () => {
+    config.seed = Math.floor(Math.random() * 100000);
+    reinit(false);
+  });
+
+  ['dsGrid2d', 'dsGridVision', 'dsGrid1d'].forEach(gid => {
+    $(gid).querySelectorAll('.dataset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        $(gid).querySelectorAll('.dataset-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        config.dataset = btn.dataset.ds;
+        reinit(false);
+      });
+    });
+  });
+
+  $('inpNoise').addEventListener('input', e => { config.noise = parseFloat(e.target.value); $('valNoise').textContent = config.noise.toFixed(2); });
+  $('inpNoise').addEventListener('change', () => reinit(false));
+
+  $('inpSamples').addEventListener('input', e => { config.n_samples = parseInt(e.target.value, 10); $('valSamples').textContent = config.n_samples; });
+  $('inpSamples').addEventListener('change', () => reinit(false));
+
+  $('featureChips').querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const f = chip.dataset.feat;
+      const idx = config.features.indexOf(f);
+      if (idx >= 0) {
+        if (config.features.length <= 1) { showToast('At least one input feature is required'); return; }
+        config.features.splice(idx, 1);
+        chip.classList.remove('active');
+      } else {
+        config.features.push(f);
+        chip.classList.add('active');
+      }
+      reinit(true);
+    });
+  });
+
+  $('brushGroup').querySelectorAll('.brush-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $('brushGroup').querySelectorAll('.brush-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeBrush = parseInt(btn.dataset.cls, 10);
+    });
+  });
+
+  $('btnClearPts').addEventListener('click', async () => {
+    setPlaying(false);
+    applyPayload(await api('/api/clear_points', {}));
+    showToast('Cleared points — click the 2D canvas to draw your own!');
+  });
+
+  $('selVisionType').addEventListener('change', e => {
+    config.model_type = e.target.value;
+    $('convFilterRow').classList.toggle('hidden', config.model_type !== 'cnn');
+    reinit(true);
+  });
+  $('selConvFilters').addEventListener('change', e => { config.conv_filters = parseInt(e.target.value, 10); reinit(true); });
+
+  $('btnAddLayer').addEventListener('click', () => {
+    if (config.hidden_layers.length < 5) {
+      config.hidden_layers.push(config.mode === 'vision' ? 24 : 8);
+      reinit(true);
+    }
+  });
+  $('btnRemLayer').addEventListener('click', () => {
+    if (config.hidden_layers.length > 0) {
+      config.hidden_layers.pop();
+      reinit(true);
+    }
+  });
+
+  $('selAct').addEventListener('change', e => { config.activation = e.target.value; reinit(true); });
+  $('selInit').addEventListener('change', e => { config.initializer = e.target.value; reinit(true); });
+  $('selOpt').addEventListener('change', e => {
+    config.optimizer = e.target.value;
+    $('sgdExtras').style.display = config.optimizer === 'sgd' ? 'flex' : 'none';
+    reinit(true);
+  });
+  $('selLr').addEventListener('change', e => { config.lr = parseFloat(e.target.value); reinit(true); });
+  $('selLoss').addEventListener('change', e => { config.loss = e.target.value; reinit(true); });
+  $('selBatch').addEventListener('change', e => { config.batch_size = parseInt(e.target.value, 10); reinit(true); });
+  $('selPrec').addEventListener('change', e => { config.precision = e.target.value; reinit(true); });
+
+  $('inpDropout').addEventListener('input', e => { config.dropout = parseFloat(e.target.value); $('valDropout').textContent = config.dropout.toFixed(2); });
+  $('inpDropout').addEventListener('change', () => reinit(true));
+  $('inpWd').addEventListener('input', e => { config.weight_decay = parseFloat(e.target.value); $('valWd').textContent = config.weight_decay.toFixed(3); });
+  $('inpWd').addEventListener('change', () => reinit(true));
+  $('inpMom').addEventListener('input', e => { config.momentum = parseFloat(e.target.value); $('valMom').textContent = config.momentum.toFixed(2); });
+  $('inpMom').addEventListener('change', () => reinit(true));
+  $('chkNesterov').addEventListener('change', e => { config.nesterov = e.target.checked; reinit(true); });
+
+  $('btnCopyCode').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('codeBlock').textContent);
+      showToast('Copied JuliaNet.jl snippet to clipboard!');
+    } catch { showToast('Select and copy the code block manually.'); }
+  });
+
+  // 2D Canvas interactions
+  boundaryCanvas.addEventListener('click', async evt => {
+    if (config.mode !== 'classify2d') return;
+    const rect = boundaryCanvas.getBoundingClientRect();
+    const nx = (evt.clientX - rect.left) / rect.width;
+    const ny = (evt.clientY - rect.top) / rect.height;
+    const x1 = DOMAIN_MIN + nx * (DOMAIN_MAX - DOMAIN_MIN);
+    const x2 = DOMAIN_MAX - ny * (DOMAIN_MAX - DOMAIN_MIN);
+    applyPayload(await api('/api/add_point', { x1, x2, label: activeBrush }));
+  });
+
+  boundaryCanvas.addEventListener('mousemove', evt => {
+    if (config.mode !== 'classify2d' || !lastPayload || !lastPayload.grid_probs) return;
+    const rect = boundaryCanvas.getBoundingClientRect();
+    const nx = Math.max(0, Math.min(0.999, (evt.clientX - rect.left) / rect.width));
+    const ny = Math.max(0, Math.min(0.999, (evt.clientY - rect.top) / rect.height));
+    const res = lastPayload.grid_res;
+    const idx = Math.floor(ny * res) * res + Math.floor(nx * res);
+    const x1 = DOMAIN_MIN + nx * (DOMAIN_MAX - DOMAIN_MIN);
+    const x2 = DOMAIN_MAX - ny * (DOMAIN_MAX - DOMAIN_MIN);
+    const probs = lastPayload.grid_probs.map((arr, c) => `C${c}:${((arr[idx] || 0) * 100).toFixed(0)}%`).join(' ');
+    canvasHud.textContent = `(${x1.toFixed(2)}, ${x2.toFixed(2)})  ${probs}`;
+    canvasHud.classList.add('visible');
+  });
+  boundaryCanvas.addEventListener('mouseleave', () => canvasHud.classList.remove('visible'));
+
+  // Boot
+  loadSavedRuns();
+  syncControlsToConfig();
+  (async () => {
+    try {
+      const payload = await api('/api/state');
+      if (payload.config) {
+        config = { ...config, ...payload.config };
+        syncControlsToConfig();
+      }
+      applyPayload(payload);
+    } catch (err) {
+      console.error(err);
+      showToast('Failed to connect to JuliaNet server');
+    }
+  })();
+})();
+</script>
+</body>
+</html>
