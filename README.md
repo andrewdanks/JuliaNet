@@ -1,73 +1,65 @@
-JuliaNet
-========
+# JuliaNet.jl
 
-A deep neural network library for Julia. Features include:
+A lightweight, pure-Julia deep neural network framework with zero external runtime
+dependencies.
 
--   Convolutional and pooling layer support
--   Stacked denoising autoencoders and pre-training
--   Parallelization
--   Dropout [2]
--   L2 weight decay
--   Momentum
--   Nesterov's Accelerated Gradient method [3]
--   Multi-classification
--   Online, mini-batch, and batched learning
--   Validation/monitoring sets
--   Serializable models: quit training and reload a model at any time
--   Custom stop criterion functions
--   Custom hyper paramater update criterion
--   Custom activation functions
--   Custom connections between layers
--   Random weight initializing based on fan-in/out heuristics [1]
--   Preprocessing tools: zero mean, unit variance, and more
+## Features
 
+- **Layers**: `Dense`, `Conv` (2D valid convolution), `MaxPool`, `Flatten`
+- **Column-major `WHCN` tensors**: plain Julia `AbstractArray`s (`(features, batch)` for MLPs, `(height, width, channels, batch)` for CNNs)
+- **Type-stable & precision-generic**: `Float32` by default, with full `Float64` support (`T = Float64`, `f32`, `f64`)
+- **Models & builders**: callable `NeuralNetwork`, `dense_network`, `autoencoder`, `stacked_autoencoder`
+- **Optimizers**: `SGD` (classical & Nesterov momentum [3], L2 weight decay) and `Adam`
+- **Regularization**: inverted dropout [2], denoising input corruption, custom connection masks
+- **Extensible**: custom scalar activations via `JuliaNet.activation_derivative` and custom losses via `JuliaNet.loss_gradient`
+- **Training**: mini-batch / full-batch / online learning, multithreaded mini-batch parallelism, validation monitoring, early stopping (`stop_when`), epoch callbacks (`on_epoch`)
+- **Checkpointing**: optional `JLD2` package extension (`save_model` / `load_model`)
+- **Initialization & preprocessing**: Glorot [1] & He initializers, `zero_mean`, `unit_variance`, `standardize`, `one_hot`
 
-Getting started
----------------
+## Quick Start
 
-See the examples directory for use cases.
+```julia
+using JuliaNet
 
+model = NeuralNetwork(
+    Dense(784 => 256, relu; dropout = 0.2),
+    Dense(256 => 10, softmax);
+    classes = 0:9,
+)
 
-Requirements
-------------
+batches = make_batches(trainX, trainY; batch_size = 32, classes = 0:9, shuffle = true)
+val     = make_batch(validX, validY; classes = 0:9)
 
--   Julia 1.10 or above (tested on Julia 1.13)
--   JLD2 (for model checkpointing)
--   MLDatasets (optional, for MNIST examples)
+history = fit!(
+    model,
+    batches;
+    val_data  = val,
+    loss      = cross_entropy,
+    optimizer = Adam(; lr = 1e-3),
+    epochs    = 10,
+)
 
+preds = predict(model, testX)
+println("Test accuracy: ", accuracy(preds, testY))
+```
 
-Running Tests
--------------
+See [examples/mlp_mnist.jl](examples/mlp_mnist.jl) and [examples/cnn_mnist.jl](examples/cnn_mnist.jl) for full examples.
+
+## Requirements
+
+- Julia 1.10 or above
+- `JLD2` (optional package extension for `save_model` / `load_model`)
+- `MLDatasets` (optional, for MNIST examples)
+
+## Running Tests
 
 ```bash
 julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
 ```
 
+## References
 
-Roadmap
--------
-
-Near-future releases want to feature:
--   Better regularization techniques: max incoming weight constraints and scaling
--   Adaptive learning weights
--   More test coverage
--   Command line interface
-
-
-See the Issues tab for a full list of planned features.
-
-
-References
-----------
-
-[1] Glorot, X. and Bengio, Y. 2010. Understanding the difficulty of
-training deep feedforward neural networks. *AISTATS*. (2010).
-
-[2] Hinton, G.E., Srivastava, N., Krizhevsky, A., Sutskever, I. and
-Salakhutdinov, R. 2012. Improving neural networks by preventing
-co-adaptation of feature detectors. *CoRR*. abs/1207.0580, (2012).
-
-[3] Sutskever, I., Martens, J., Dahl, G.E. and Hinton, G.E. 2013. On the
-importance of initialization and momentum in deep learning. *ICML*. 3,
-(2013), 1139–1147.
-
+1. Glorot, X. and Bengio, Y. (2010). Understanding the difficulty of training deep feedforward neural networks. *AISTATS*.
+2. Hinton, G. E., Srivastava, N., Krizhevsky, A., Sutskever, I., and Salakhutdinov, R. (2012). Improving neural networks by preventing co-adaptation of feature detectors. *arXiv:1207.0580*.
+3. Sutskever, I., Martens, J., Dahl, G. E., and Hinton, G. E. (2013). On the importance of initialization and momentum in deep learning. *ICML*.
+4. Kingma, D. P. and Ba, J. (2015). Adam: A method for stochastic optimization. *ICLR*.

@@ -1,87 +1,87 @@
+"""
+    JuliaNet
+
+A lightweight, pure-Julia deep neural network framework supporting MLPs, CNNs,
+autoencoders, custom activations and losses, multithreaded mini-batch training, and
+optional JLD2 checkpointing.
+"""
 module JuliaNet
 
-using JLD2
-using LinearAlgebra
-using Random
-using Statistics
+using LinearAlgebra: LinearAlgebra
+using Random: AbstractRNG, Random, Xoshiro, randperm
+using Statistics: mean, std
 
-import Base: +, ==, push!, size, ndims, getindex, show
+include("activations.jl")
+include("initializers.jl")
+include("conv_ops.jl")
+include("losses.jl")
 
-include("constants.jl")
+include("layers/abstract.jl")
+include("layers/dense.jl")
+include("layers/conv.jl")
+include("layers/pool.jl")
+include("layers/flatten.jl")
 
-include("util/activation.jl")
+include("network.jl")
+include("optimizers.jl")
+include("data.jl")
+include("metrics.jl")
+include("serialization.jl")
+include("training.jl")
 
-include("type/InputTensor.jl")
-include("preprocess.jl")
-include("type/training/Batch.jl")
-include("type/training/FitHistory.jl")
-include("type/training/other.jl")
-include("type/layers/NeuralLayer.jl")
-include("type/layers/HiddenLayer.jl")
-include("type/layers/FeatureMapLayer.jl")
-include("type/layers/ConvolutionalLayer.jl")
-include("type/layers/PoolingLayer.jl")
-include("type/NeuralNetwork.jl")
+# Layers & models
+export AbstractLayer,
+    Dense,
+    Conv,
+    MaxPool,
+    Flatten,
+    NeuralNetwork,
+    dense_network,
+    autoencoder,
+    stacked_autoencoder,
+    num_parameters,
+    f32,
+    f64
 
-# Factories for the data types
-include("factory/NeuralLayer.jl")
-
-include("util/linked_layers.jl")
-include("util/misc.jl")
-include("util/matrix.jl")
-include("util/convolution.jl")
-
-include("loss.jl")
-include("train.jl")
-include("score.jl")
-include("early_stopping.jl")
-
-export fit!,
-       forward_pass,
-       predict,
-       predict_from_output,
-       test_error,
-       sample_weights,
-       accuracy,
-       load_model
-
-export NeuralNetwork,
-       NeuralLayer,
-       Autoencoder,
-       StackedAutoencoder,
-       HiddenLayer,
-       ConvolutionalLayer,
-       PoolingLayer,
-       HyperParams,
-       FitConfig,
-       FitHistory,
-       EarlyStopCriterion,
-       ParamUpdateCriterion,
-       InputTensor,
-       Batch
-
-export FullyConnectedHiddenLayers,
-       FullyConnectedOutputLayer,
-       FullyConnectedHiddenAndOutputLayers
-
-export cross_entropy_error,
-       mean_squared_error
-
-export zero_mean,
-       unit_variance,
-       make_batch,
-       make_batches
-
+# Activations & extensibility
 export sigmoid,
-       grad_sigmoid,
-       grad_tanh,
-       lecun_tanh,
-       grad_lecun_tanh,
-       relu,
-       grad_relu,
-       softmax,
-       grad_squared_error
+    relu,
+    leaky_relu,
+    lecun_tanh,
+    softmax,
+    activation_derivative
 
-export rand_range
+# Initializers
+export glorot_uniform,
+    glorot_normal,
+    he_normal
+
+# Losses & extensibility
+export mse_loss,
+    cross_entropy,
+    loss_gradient
+
+# Optimizers
+export AbstractOptimizer,
+    SGD,
+    Adam
+
+# Data & preprocessing
+export Batch,
+    make_batch,
+    make_batches,
+    one_hot,
+    zero_mean,
+    unit_variance,
+    standardize
+
+# Training, evaluation, & serialization
+export FitHistory,
+    fit!,
+    predict,
+    accuracy,
+    classification_error,
+    save_model,
+    load_model
 
 end
