@@ -1,18 +1,32 @@
 using JuliaNet
-using Base.Test
+using Test
 
-THRESHOLD = 1e-10
+@testset "Convolution" begin
+    M = rand(10, 12, 14)
+    k = rand(1, 5, 3)
 
-M = rand(100, 28, 28)
-k = rand(1, 5, 5)
+    konvn_valid = JuliaNet.convn_valid(M, k)
+    @test size(konvn_valid) == (10, 8, 12)
 
-konvn_valid = JuliaNet.convn_valid(M, k)
+    konv2_valid = zeros(10, 8, 12)
+    k2 = k[1, :, :]
+    for i = 1:10
+        konv2_valid[i, :, :] = JuliaNet.conv2_valid(M[i, :, :], k2)
+    end
+    @test konvn_valid ≈ konv2_valid
 
-konv2_valid = zeros(100, 25, 25)
-for i = 1:100
-    incr =  JuliaNet.conv2_valid(squeeze(M[i, :, :], 1), squeeze(k, 1))
-    konv2[i, :, :] = squeeze(konv2[i, :, :], 1) + incr
+    konvn_full = JuliaNet.convn_full(M, k)
+    @test size(konvn_full) == (10, 16, 16)
+
+    konv2_full = zeros(10, 16, 16)
+    for i = 1:10
+        konv2_full[i, :, :] = JuliaNet.conv2_full(M[i, :, :], k2)
+    end
+    @test konvn_full ≈ konv2_full
+
+    # Direct verification against 1D mathematical convolution
+    a = reshape([1.0, 2.0, 3.0], 3, 1)
+    b = reshape([4.0, 5.0], 2, 1)
+    @test JuliaNet.conv2_valid(a, b) ≈ reshape([13.0, 22.0], 2, 1)
+    @test JuliaNet.conv2_full(a, b) ≈ reshape([4.0, 13.0, 22.0, 15.0], 4, 1)
 end
-
-num_not_equal = length(find(x -> x < THRESHOLD, konvn_valid - konv2))
-@test num_not_equal == 0

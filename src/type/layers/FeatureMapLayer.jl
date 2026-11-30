@@ -1,22 +1,25 @@
-abstract FeatureMapLayer <: NeuralLayer
+abstract type FeatureMapLayer <: NeuralLayer end
 
 
 function format_error_signal(layer::FeatureMapLayer, error_signal::T_TENSOR)
-    size_error_signal = size(error_signal)
-    error_signal_dims = length(size_error_signal)
+    if ndims(error_signal) == 2
+        batch_size = size(error_signal, 2)
 
-    if error_signal_dims == 2
-        batch_size = size_error_signal[2]
-        
         new_error_signal = zeros(
+            T_FLOAT,
             batch_size,
             layer.num_maps,
             layer.feature_map_size[1],
-            layer.feature_map_size[1]
+            layer.feature_map_size[2]
         )
 
         for x = 1:batch_size
-            new_error_signal[x, :, :, :] = reshape(error_signal[:, x], layer.num_maps, layer.feature_map_size[1], layer.feature_map_size[2])
+            new_error_signal[x, :, :, :] = reshape(
+                error_signal[:, x],
+                layer.num_maps,
+                layer.feature_map_size[1],
+                layer.feature_map_size[2]
+            )
         end
 
         return new_error_signal

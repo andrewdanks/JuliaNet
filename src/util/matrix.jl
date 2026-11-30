@@ -1,65 +1,67 @@
-function zero_out_with_prob(M::Matrix{T_FLOAT}, prob::T_FLOAT)
-    M2 = rand(size(M))
-    M2[find(x -> x < prob, M2)] = 0.
-    M2[find(x -> x != 0, M2)] = 1.
-    ret = M2 .* M
-    ret
+function zero_out_with_prob(M::AbstractArray{T_FLOAT}, prob::T_FLOAT)
+    if prob <= 0.0
+        return copy(M)
+    end
+    mask = T_FLOAT.(rand(size(M)...) .>= prob)
+    mask .* M
 end
 
 
-function get_ith_batch(X::Matrix, i::T_INT, batch_size::T_INT)
+function get_ith_batch(X::AbstractMatrix, i::T_INT, batch_size::T_INT)
     start = (i - 1) * batch_size + 1
     finish = start + batch_size - 1
     X[:, start:finish]
 end
 
-function get_ith_batch(v::Vector, i::T_INT, batch_size::T_INT)
-    vectorize(get_ith_batch(matrixify(v)', i, batch_size))
+
+function get_ith_batch(v::AbstractVector, i::T_INT, batch_size::T_INT)
+    start = (i - 1) * batch_size + 1
+    finish = start + batch_size - 1
+    v[start:finish]
 end
+
 
 function num_data_matrix_inputs(T::T_2D_TENSOR)
-    size(T)[2]
+    size(T, 2)
 end
+
 
 function num_data_matrix_features(T::T_2D_TENSOR)
-    size(T)[1]
+    size(T, 1)
 end
 
-function squared_length(v::Vector)
+
+function squared_length(v::AbstractVector)
     sum(v .^ 2)
 end
 
+
 function zeroify(T::T_TENSOR)
-    zeros(size(T))
+    zeros(T_FLOAT, size(T))
 end
 
-function matrixify(v::Vector)
-    repmat(v, 1, 1)
+
+function matrixify(v::AbstractVector)
+    reshape(collect(v), :, 1)
 end
+
 
 function matrixify(x::Number)
-    repmat([x], 1, 1)
+    fill(T_FLOAT(x), 1, 1)
 end
 
-function vectorize(M::Matrix)
-    M[:]
+
+function vectorize(M::AbstractMatrix)
+    vec(M)
 end
 
-function flipall(T::T_TENSOR)
-    new_T = copy(T)
-    for i = 1:ndims(T)
-        new_T = flipdim(new_T, i)
-    end
-    new_T
+
+function flipall(T::AbstractArray)
+    reverse(T)
 end
 
-function squeezeall(T::T_TENSOR)
-    size_T = size(T)
-    new_size_T = T_INT[]
-    for i = 1:length(size_T)
-        push!(new_size_T, size_T[i])
-    end
-    idxs = find(x -> x == 1, new_size_T)
-    squeeze(T, idxs)
-end
 
+function squeezeall(T::AbstractArray)
+    singleton_dims = Tuple(findall(==(1), collect(size(T))))
+    isempty(singleton_dims) ? T : dropdims(T; dims=singleton_dims)
+end

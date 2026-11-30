@@ -1,6 +1,6 @@
 # Types applicable only to training
 
-immutable HyperParams
+struct HyperParams
     epochs::T_INT
     learning_rate::T_FLOAT
     momentum::T_FLOAT
@@ -10,9 +10,9 @@ immutable HyperParams
     function HyperParams(;
         epochs::T_UINT=1,
         learning_rate::T_FLOAT=0.1,
-        momentum::T_FLOAT=0.,
+        momentum::T_FLOAT=0.0,
         nesterov::Bool=false,
-        L2_decay::T_FLOAT=0.0,
+        L2_decay::T_FLOAT=0.0
     )
         new(epochs, learning_rate, momentum, nesterov, L2_decay)
     end
@@ -27,13 +27,13 @@ function Base.show(io::IO, params::HyperParams)
 end
 
 
-immutable FitConfig
-    save_file
+struct FitConfig
+    save_file::Union{AbstractString, Nothing}
     verbose::Bool
     parallelize::Bool
 
     function FitConfig(;
-        save_file=nothing,
+        save_file::Union{AbstractString, Nothing}=nothing,
         verbose::Bool=true,
         parallelize::Bool=false
     )
@@ -42,52 +42,54 @@ immutable FitConfig
 end
 
 
-immutable BatchResults
+struct BatchResults
     grad_weights
     loss
     classification_error
-    BatchResults(grad_weights, loss) = new(grad_weights, loss)
+    BatchResults(grad_weights, loss) = new(grad_weights, loss, nothing)
+    BatchResults(grad_weights, loss, classification_error) = new(grad_weights, loss, classification_error)
 end
 
 
-immutable EpochResults
+struct EpochResults
     loss
     classification_error
-    EpochResults(loss) = new(loss)
+    EpochResults(loss) = new(loss, nothing)
+    EpochResults(loss, classification_error) = new(loss, classification_error)
 end
 
 
 function +(a::BatchResults, b::BatchResults)
-    if isdefined(a, :classification_error)
+    if a.classification_error !== nothing && b.classification_error !== nothing
         BatchResults(
-            a.grad_weights + b.grad_weights,
+            a.grad_weights .+ b.grad_weights,
             a.loss + b.loss,
             a.classification_error + b.classification_error
         )
     else
         BatchResults(
-            a.grad_weights + b.grad_weights,
+            a.grad_weights .+ b.grad_weights,
             a.loss + b.loss
         )
     end
 end
 
 
-immutable EarlyStopCriterion
+struct EarlyStopCriterion
     current_epoch::T_UINT
     history::FitHistory
 end
 
 
-immutable ParamUpdateCriterion
+struct ParamUpdateCriterion
     params::HyperParams
     current_epoch::T_UINT
     history::FitHistory
 end
 
 
-immutable FitResults
-    training_loss_history::Array{T_FLOAT, 1}
-    validation_loss_history::Array{T_FLOAT, 1}
+struct FitResults
+    training_loss_history::Vector{T_FLOAT}
+    validation_loss_history::Vector{T_FLOAT}
     time::T_FLOAT
 end

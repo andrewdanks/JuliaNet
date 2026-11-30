@@ -1,9 +1,11 @@
 module JuliaNet
 
-import Base.+
-import Base.==
-import Base.push!
-import Base.size
+using JLD2
+using LinearAlgebra
+using Random
+using Statistics
+
+import Base: +, ==, push!, size, ndims, getindex, show
 
 include("constants.jl")
 
@@ -29,29 +31,34 @@ include("util/misc.jl")
 include("util/matrix.jl")
 include("util/convolution.jl")
 
+include("loss.jl")
 include("train.jl")
 include("score.jl")
 include("early_stopping.jl")
-include("loss.jl")
 
 export fit!,
        forward_pass,
        predict,
-       get_output,
+       predict_from_output,
        test_error,
        sample_weights,
-       accuracy
+       accuracy,
+       load_model
 
 export NeuralNetwork,
+       NeuralLayer,
        Autoencoder,
        StackedAutoencoder,
        HiddenLayer,
-       OutputLayer,
        ConvolutionalLayer,
        PoolingLayer,
        HyperParams,
        FitConfig,
-       InputTensor
+       FitHistory,
+       EarlyStopCriterion,
+       ParamUpdateCriterion,
+       InputTensor,
+       Batch
 
 export FullyConnectedHiddenLayers,
        FullyConnectedOutputLayer,
@@ -65,7 +72,15 @@ export zero_mean,
        make_batch,
        make_batches
 
-export sigmoid, grad_sigmoid, grad_tanh, grad_squared_error
+export sigmoid,
+       grad_sigmoid,
+       grad_tanh,
+       lecun_tanh,
+       grad_lecun_tanh,
+       relu,
+       grad_relu,
+       softmax,
+       grad_squared_error
 
 export rand_range
 

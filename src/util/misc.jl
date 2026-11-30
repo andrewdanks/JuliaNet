@@ -1,10 +1,10 @@
 function rand_range(min::T_FLOAT, max::T_FLOAT, rows::T_INT, cols::T_INT)
-    (max - min) * rand(rows, cols) + min
+    (max - min) .* rand(T_FLOAT, rows, cols) .+ min
 end
 
 
 function sample_weights(rows::T_INT, cols::T_INT=1)
-    val = 4 * sqrt(6 / (rows + cols))
+    val = 4.0 * sqrt(6.0 / (rows + cols))
     rand_range(-val, val, rows, cols)
 end
 
@@ -15,5 +15,5 @@ end
 
 
 function to_int(a::AbstractArray)
-	round(T_INT, a)
+    round.(T_INT, a)
 end

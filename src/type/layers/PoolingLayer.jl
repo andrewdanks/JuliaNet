@@ -1,4 +1,4 @@
-type PoolingLayer <: FeatureMapLayer
+mutable struct PoolingLayer <: FeatureMapLayer
     activator::Symbol
 
     feature_map_size::T_2D
@@ -7,19 +7,16 @@ type PoolingLayer <: FeatureMapLayer
     num_maps::T_UINT
     num_input_maps::T_UINT
 
-    max_masks::T_TENSOR
-
     function PoolingLayer(
         num_input_maps::T_UINT,
         input_map_size::T_2D,
         kernel_size::T_2D
     )
-        assert(input_map_size[1] % kernel_size[1] == 0)
-        assert(input_map_size[2] % kernel_size[2] == 0)
+        @assert input_map_size[1] % kernel_size[1] == 0 "Input map height $(input_map_size[1]) must be divisible by pool height $(kernel_size[1])"
+        @assert input_map_size[2] % kernel_size[2] == 0 "Input map width $(input_map_size[2]) must be divisible by pool width $(kernel_size[2])"
 
         num_maps = num_input_maps
-        map_size = (input_map_size[1] / kernel_size[1], input_map_size[2] / kernel_size[2])
-        layer_size = prod(map_size) * num_maps
+        map_size = (div(input_map_size[1], kernel_size[1]), div(input_map_size[2], kernel_size[2]))
 
         new(
             :identity,
@@ -33,11 +30,15 @@ type PoolingLayer <: FeatureMapLayer
 end
 
 
+has_weights(::PoolingLayer) = false
+
+
 function update_weights!(
     linked_layer::LinkedLayer{PoolingLayer},
     params::HyperParams
 )
     # no-op
+    nothing
 end
 
 
@@ -45,22 +46,32 @@ function get_grad_weights(
     layer::LinkedLayer{PoolingLayer},
     error_signal::T_4D_TENSOR
 )
-    zeros(1,1)
-end 
+    zeros(T_FLOAT, 0, 0)
+end
 
 
-function get_pre_activation(
+function get_grad_biases(
+    layer::LinkedLayer{PoolingLayer},
+    error_signal::T_4D_TENSOR
+)
+    zeros(T_FLOAT, 0)
+end
+
+
+function _pool_forward(
     layer::PoolingLayer,
     input_tensor::InputTensor
 )
     pre_activation = zeros(
+        T_FLOAT,
         input_tensor.batch_size,
         layer.num_maps,
         layer.feature_map_size[1],
-        layer.feature_map_size[2],
+        layer.feature_map_size[2]
     )
 
     max_masks = zeros(
+        T_FLOAT,
         input_tensor.batch_size,
         layer.num_maps,
         layer.feature_map_size[1] * layer.kernel_size[1],
@@ -75,25 +86,41 @@ function get_pre_activation(
                     layer.kernel_size[1], p
                 )
                 for q = 1:layer.feature_map_size[2]
-                    kernel = non_overlapping_receptive_field(layer, (p, q), input_map)
                     kernel_range2 = non_overlapping_receptive_field_range(
                         layer.kernel_size[2], q
                     )
-                    
-                    max_val, max_idx = findmax(kernel)
-                    max_mask = zeros(layer.kernel_size)
-                    max_mask[max_idx] = 1
+                    kernel = @view input_map[kernel_range1, kernel_range2]
 
-                    max_masks[input_idx, map_idx, kernel_range1, kernel_range2] = max_mask
-                    pre_activation[input_idx, map_idx, p, q] = max_val
+                    max_val, max_idx = findmax(kernel)
+                    max_mask = zeros(T_FLOAT, layer.kernel_size)
+                    max_mask[max_idx] = 1.0
+
+                    @inbounds max_masks[input_idx, map_idx, kernel_range1, kernel_range2] = max_mask
+                    @inbounds pre_activation[input_idx, map_idx, p, q] = max_val
                 end
             end
         end
     end
 
-    # obvious hack is obvious
-    layer.max_masks = max_masks
+    return pre_activation, max_masks
+end
 
+
+function compute_pre_activation!(
+    layer::LinkedLayer{PoolingLayer},
+    input_tensor::InputTensor
+)
+    pre_activation, max_masks = _pool_forward(layer.data_layer, input_tensor)
+    layer.max_masks = max_masks
+    pre_activation
+end
+
+
+function get_pre_activation(
+    layer::PoolingLayer,
+    input_tensor::InputTensor
+)
+    pre_activation, _ = _pool_forward(layer, input_tensor)
     pre_activation
 end
 
@@ -101,38 +128,32 @@ end
 function get_grad_error_wrt_net(
     layer::LinkedLayer{PoolingLayer},
     error_signal::T_4D_TENSOR
-)    
-    function upsample(
-        layer::PoolingLayer,
-        x::T_2D_TENSOR
-    )
-        kron(x, ones(layer.kernel_size))
-    end
+)
+    upsample(l::PoolingLayer, x::T_2D_TENSOR) = kron(x, ones(T_FLOAT, l.kernel_size))
 
-    size_error_signal = size(error_signal)
-    batch_size = size_error_signal[1]
+    batch_size = size(error_signal, 1)
 
-    # Technically we should be able to use the same size as the error signal here
     next_error_signal = zeros(
+        T_FLOAT,
         batch_size,
         layer.prev.data_layer.num_maps,
         layer.prev.data_layer.feature_map_size[1],
         layer.prev.data_layer.feature_map_size[2]
     )
 
-    ∇activate = layer.prev.data_layer.∇activate
+    ∇activate = get_∇activator(layer.prev.data_layer.activator)
+    prev_dropout_mask = layer.prev.dropout_mask
 
     for x = 1:batch_size
         for i = 1:layer.data_layer.num_maps
-            map_error = squeeze(error_signal[x, i, :, :], (1, 2))
-            # This is a hack that should be done in grad_error_wrt_net in ConvolutonalLayer, 
-            # but is more efficient here since we're already iterating over the batch
-            #map_error = map_error .* grad_activation_fn(squeeze(layer.pre_activation[x, i, :, :], (1, 2)))
-            max_mask = squeeze(layer.data_layer.max_masks[x, i, :, :], (1, 2))
-            grad_pre_activation = squeeze(∇activate(
-                layer.prev.pre_activation[x, i, :, :]
-            ), (1, 2))
-            next_error_signal[x, i, :, :] = max_mask .* grad_pre_activation .* upsample(layer.data_layer, map_error)
+            map_error = error_signal[x, i, :, :]
+            max_mask = layer.max_masks[x, i, :, :]
+            d_act = max_mask .* upsample(layer.data_layer, map_error)
+            if prev_dropout_mask !== nothing
+                d_act = d_act .* prev_dropout_mask[x, i, :, :]
+            end
+            grad_pre_activation = ∇activate(layer.prev.pre_activation[x, i, :, :])
+            @inbounds next_error_signal[x, i, :, :] = d_act .* grad_pre_activation
         end
     end
 
@@ -152,9 +173,8 @@ function receptive_field(
 end
 
 
-
 function receptive_field_range(kernel_size::T_INT, i::T_INT)
-     i : (i + kernel_size - 1)
+    i:(i + kernel_size - 1)
 end
 
 
@@ -165,17 +185,15 @@ function non_overlapping_receptive_field(
 )
     range1 = non_overlapping_receptive_field_range(layer.kernel_size[1], kernel_idxs[1])
     range2 = non_overlapping_receptive_field_range(layer.kernel_size[2], kernel_idxs[2])
-    
     input_map[range1, range2]
 end
 
 
 function non_overlapping_receptive_field_range(
     kernel_size::T_INT,
-    kernel_idx::T_INT,
+    kernel_idx::T_INT
 )
     start = (kernel_idx - 1) * kernel_size + 1
     stop = kernel_idx * kernel_size
-
     start:stop
 end

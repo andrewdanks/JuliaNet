@@ -31,11 +31,17 @@ See the examples directory for use cases.
 Requirements
 ------------
 
--   Julia 0.4 or above
--   MNIST.jl
--   PyCall
--   HDF5
--   JLD
+-   Julia 1.10 or above (tested on Julia 1.13)
+-   JLD2 (for model checkpointing)
+-   MLDatasets (optional, for MNIST examples)
+
+
+Running Tests
+-------------
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
+```
 
 
 Roadmap

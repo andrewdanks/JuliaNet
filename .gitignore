@@ -2,3 +2,5 @@
 venv
 *.ipynb
 *.jld
+*.jld2
+Manifest.toml

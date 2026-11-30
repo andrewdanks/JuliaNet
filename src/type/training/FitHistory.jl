@@ -1,4 +1,4 @@
-type FitHistory
+mutable struct FitHistory
     training_loss::Vector{T_FLOAT}
     training_classification_error::Vector{T_FLOAT}
     validation_loss::Vector{T_FLOAT}
@@ -14,30 +14,28 @@ end
 
 
 function show_epoch(io::IO, history::FitHistory, epoch_idx::T_UINT)
-    function format(val::T_FLOAT)
-        round(val, 5)
-    end
-    println(io, "==== EPOCH ", length(history.training_loss), " ====")
+    format(val::T_FLOAT) = round(val; digits=5)
+    println(io, "==== EPOCH ", epoch_idx, " ====")
 
     println(
         io,
         "Training Loss:\t\t\t\t",
         format(history.training_loss[epoch_idx])
     )
-    if length(history.training_classification_error) > 0
+    if length(history.training_classification_error) >= epoch_idx
         println(
             io,
             "Training Classification Error:\t\t",
             format(history.training_classification_error[epoch_idx])
         )
     end
-    if length(history.validation_loss) > 0
+    if length(history.validation_loss) >= epoch_idx
         println(
             io,
             "Validation Loss:\t\t\t",
             format(history.validation_loss[epoch_idx])
         )
-        if length(history.validation_classification_error) > 0
+        if length(history.validation_classification_error) >= epoch_idx
             println(
                 io,
                 "Validation Classification Error:\t",

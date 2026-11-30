@@ -1,16 +1,22 @@
-function zero_mean(M::Matrix{T_FLOAT})
-    _, num_cols = size(M)
-    means = repmat(mean(M, 2), 1, num_cols)
-    M - means
+function zero_mean(M::AbstractMatrix{T_FLOAT})
+    M .- mean(M; dims=2)
+end
+
+function zero_mean(M::AbstractMatrix{T_FLOAT}, means::AbstractArray)
+    M .- means
 end
 
 
-function unit_variance(M::Matrix{T_FLOAT})
-    _, num_cols = size(M)
-    std_devs = sqrt(var(M, 2))
-    std_devs[find(x -> x == 0, std_devs)] = 1.
-    std_devs = repmat(std_devs, 1, num_cols)
+function unit_variance(M::AbstractMatrix{T_FLOAT})
+    std_devs = std(M; dims=2)
+    std_devs[std_devs .== 0.0] .= 1.0
     M ./ std_devs
+end
+
+function unit_variance(M::AbstractMatrix{T_FLOAT}, std_devs::AbstractArray)
+    s = copy(std_devs)
+    s[s .== 0.0] .= 1.0
+    M ./ s
 end
 
 
@@ -20,7 +26,7 @@ end
 
 
 function default_weight_sampler(rows::T_UINT, cols::T_UINT=1)
-    val = 4 * sqrt(6 / (rows + cols))
+    val = 4.0 * sqrt(6.0 / (rows + cols))
     rand_range(-val, val, rows, cols)
 end
 
@@ -31,7 +37,14 @@ end
 
 
 function make_weights(dims::T_4D, weight_sampler::Function=default_weight_sampler)
-    weights = zeros(dims)
+    if weight_sampler === default_weight_sampler
+        # Glorot/Bengio initialization scaled by conv fan_in and fan_out
+        fan_in = dims[1] * dims[3] * dims[4]
+        fan_out = dims[2] * dims[3] * dims[4]
+        val = sqrt(6.0 / (fan_in + fan_out))
+        return (2.0 * val) .* rand(T_FLOAT, dims...) .- val
+    end
+    weights = zeros(T_FLOAT, dims)
     for i = 1:dims[2]
         for j = 1:dims[1]
             weights[j, i, :, :] = weight_sampler(dims[3], dims[4])
@@ -42,16 +55,16 @@ end
 
 
 function get_target_output_matrix(
-    classes::Vector,
-    target_classes::Vector
+    classes::AbstractVector,
+    target_classes::AbstractVector
 )
     num_classes = length(classes)
     output_size = length(target_classes)
-    target_output = zeros(num_classes, output_size)
+    target_output = zeros(T_FLOAT, num_classes, output_size)
     for j = 1:output_size
-        target = zeros(num_classes)
-        target[findfirst(classes, target_classes[j])] = 1.
-        target_output[:, j] = target
+        idx = findfirst(==(target_classes[j]), classes)
+        @assert idx !== nothing "Target class $(target_classes[j]) not found in classes $classes"
+        target_output[idx, j] = 1.0
     end
     target_output
 end
@@ -59,11 +72,11 @@ end
 
 function make_batch(
     data::T_TENSOR,
-    classes::Vector,
-    target_classes::Vector,
-    input_map_size=T_NONE
+    classes::AbstractVector,
+    target_classes::AbstractVector,
+    input_map_size=nothing
 )
-    if input_map_size != T_NONE
+    if input_map_size !== nothing
         data_tensor = InputTensor(data, input_map_size)
     else
         data_tensor = InputTensor(data)
@@ -75,26 +88,26 @@ end
 function make_batch(
     data::InputTensor,
     range::UnitRange{T_INT},
-    classes::Vector,
-    target_classes::Vector
+    classes::AbstractVector,
+    target_classes::AbstractVector
 )
     Batch(
         InputTensor(input_range(data, range)),
         get_target_output_matrix(classes, target_classes[range]),
-        target_classes[range]  
-    ) 
+        collect(target_classes[range])
+    )
 end
 
 
 function make_batches(
     data::T_TENSOR,
     batch_size::T_INT,
-    classes::Vector,
-    target_classes::Vector,
-    input_map_size=T_NONE
+    classes::AbstractVector,
+    target_classes::AbstractVector,
+    input_map_size=nothing
 )
     batches = Batch[]
-    if input_map_size != T_NONE
+    if input_map_size !== nothing
         data_tensor = InputTensor(data, input_map_size)
     else
         data_tensor = InputTensor(data)
@@ -111,9 +124,9 @@ end
 
 function make_batch(
     data::T_TENSOR,
-    input_map_size=T_NONE
+    input_map_size=nothing
 )
-    if input_map_size != T_NONE
+    if input_map_size !== nothing
         input = InputTensor(data, input_map_size)
     else
         input = InputTensor(data)
@@ -125,15 +138,19 @@ end
 function make_batches(
     data::T_TENSOR,
     batch_size::T_INT,
-    input_map_size=T_NONE
+    input_map_size=nothing
 )
     batches = Batch[]
-    data_tensor = InputTensor(data)
+    if input_map_size !== nothing
+        data_tensor = InputTensor(data, input_map_size)
+    else
+        data_tensor = InputTensor(data)
+    end
     i = 1
     while i <= data_tensor.batch_size
         range = i:min(i + batch_size - 1, data_tensor.batch_size)
-        input = input_range(data_tensor, range)
-        push!(batches, make_batch(input, input_map_size))
+        input = InputTensor(input_range(data_tensor, range))
+        push!(batches, Batch(input, vectorized_data(input)))
         i += batch_size
     end
     batches
